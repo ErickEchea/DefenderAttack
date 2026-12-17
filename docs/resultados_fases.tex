@@ -1,0 +1,28 @@
+% =====================================================================
+% docs/resultados_fases.tex  -  Resultados de las pruebas, Fase 1 vs Fase 3
+% Datos tomados de pentest/evidencias/fase1_20261210_072152 y fase3_20261210_072153
+% =====================================================================
+\begin{table*}[tbp]
+\centering\footnotesize
+\caption{Resultado de las pruebas de ataque antes (Fase 1) y después (Fase 3) de los controles.}
+\label{tab:resultados-fases}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{c L C{1.0cm} C{1.2cm} l L l L}
+\toprule
+\textbf{N.\textordmasculine} & \textbf{Prueba} & \textbf{Control} & \textbf{Riesgo} & \multicolumn{2}{l}{\textbf{Fase 1 (version-vulnerable)}} & \multicolumn{2}{l}{\textbf{Fase 3 (main)}} \\
+\midrule
+1 & Cabeceras de seguridad (nosniff, Referrer-Policy, HSTS) & C3 & R01, R02 & \cellcolor{rCritico}Vulnerable & Ausentes las tres & \cellcolor{rBajo}Protegido & Presentes las tres \\
+2 & Fuga de versión de PostgreSQL & C2 & R03 & \cellcolor{rCritico}Vulnerable & Expone la versión & \cellcolor{rBajo}Protegido & Solo devuelve estado \\
+3 & Documentación Swagger expuesta & C2 & R04 & \cellcolor{rCritico}Vulnerable & Accesible (HTTP 200) & \cellcolor{rBajo}Protegido & Oculta (HTTP 404) \\
+4 & Fuga de traza de error & C2 & R05 & \cellcolor{rCritico}Vulnerable & Expone la traza & \cellcolor{rBajo}Protegido & Endpoint retirado (HTTP 404) \\
+5 & Método DELETE innecesario en usuarios & C2 & R06 & \cellcolor{rCritico}Vulnerable & Ruta expuesta (HTTP 404) & \cellcolor{rBajo}Protegido & Método retirado (HTTP 405) \\
+6 & Petición desde origen no autorizado & C1 & R07 & \cellcolor{rMedio}Revisar & Sin política CORS (HTTP 405) & \cellcolor{rBajo}Protegido & Preflight rechazado (HTTP 400) \\
+7 & Asignación masiva / over-posting & C4 & R08 & \cellcolor{rCritico}Vulnerable & Ignora campos extra & \cellcolor{rBajo}Protegido & Rechaza campos extra (HTTP 422) \\
+8 & Tipos de dato incorrectos & C4 & R09 & \cellcolor{rBajo}Protegido & Rechaza la entrada (HTTP 422) & \cellcolor{rBajo}Protegido & Rechaza la entrada (HTTP 422) \\
+9 & CSRF contra la API desde origen externo & C5 & R10 & \cellcolor{rCritico}Vulnerable & Acepta sin token (HTTP 201) & \cellcolor{rBajo}Protegido & Rechaza (HTTP 403) \\
+\midrule
+\multicolumn{4}{r}{\textbf{Vulnerables}} & \multicolumn{2}{l}{\textbf{7 de 9}} & \multicolumn{2}{l}{\textbf{0 de 9}} \\
+\bottomrule
+\multicolumn{8}{l}{Fuente: \texttt{pentest/ataques.py}, reportes fase1\_20261210\_072152 y fase3\_20261210\_072153.}
+\end{tabularx}
+\end{table*}

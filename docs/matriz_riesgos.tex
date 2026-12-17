@@ -1,0 +1,210 @@
+% =====================================================================
+% docs/matriz_riesgos.tex  -  Modelo STRIDE y matriz de riesgos (Tema 3)
+% Responsable: Marlon (coordinador / auditor)  -  rama marlon/stride
+%
+% Formato: plantilla ACM acmart [sigconf], dos columnas.
+% Agregar en el preámbulo (acmart ya carga xcolor, booktabs y graphicx):
+%   \usepackage{colortbl}  \usepackage{array}  \usepackage{tabularx}
+%   \newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+%   \newcolumntype{L}{>{\raggedright\arraybackslash}X}
+% (C y L se definen en el preámbulo porque babel-spanish activa ">" en el documento)
+%
+% Los bloques "% REDACTAR" son para escribir con tus palabras (Compilatio).
+% Las tablas son datos: P = probabilidad, I = impacto, R = P x I.
+% =====================================================================
+\providecolor{rBajo}{HTML}{C8E6C9}
+\providecolor{rMedio}{HTML}{FFF59D}
+\providecolor{rAlto}{HTML}{FFCC80}
+\providecolor{rCritico}{HTML}{EF9A9A}
+
+\section{Modelo de amenazas STRIDE}
+\label{sec:stride}
+
+% REDACTAR (2-3 párrafos): qué es STRIDE y por qué se aplicó sobre el DFD;
+% cuáles son los elementos del diagrama y los tres límites de confianza
+% (LC1, LC2, LC3). Ver guion_redaccion.md, sección 1.
+
+\begin{figure*}[tbp]
+  \centering
+  % Exportar desde draw.io: Archivo > Exportar como > PNG (300 dpi) o PDF
+  \IfFileExists{stride_dfd.pdf}{\includegraphics[width=\textwidth]{stride_dfd.pdf}}{%
+    \fbox{\parbox{0.9\textwidth}{\centering\vspace{2cm}Exportar stride.drawio como stride\_dfd.pdf\vspace{2cm}}}}
+  \caption{Diagrama de flujo de datos de TiendaSys con límites de confianza y amenazas STRIDE.}
+  \label{fig:stride-dfd}
+\end{figure*}
+
+\begin{table*}[tbp]
+\centering\footnotesize
+\caption{Amenazas STRIDE por elemento del diagrama (identificador del riesgo).}
+\label{tab:stride}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{l L l *{6}{C{0.9cm}}}
+\toprule
+\textbf{Cód.} & \textbf{Elemento} & \textbf{Tipo} & \textbf{S} & \textbf{T} & \textbf{R} & \textbf{I} & \textbf{D} & \textbf{E} \\
+\midrule
+E1 & Usuario (navegador) & Entidad externa & -- & -- & -- & -- & -- & -- \\
+E2 & Sitio atacante (otro origen) & Entidad externa & -- & -- & -- & -- & -- & -- \\
+P1 & Middleware (CORS, CSRF, IP, cabeceras) & Proceso & -- & -- & -- & R02 & -- & -- \\
+P2 & API REST /api & Proceso & R13, R15 & R06, R08, R09 & -- & R03, R04 & R06 & R08, R13 \\
+P3 & Aplicación web (Jinja2) & Proceso & -- & -- & -- & -- & -- & -- \\
+D1 & BD de negocio & Almacén & -- & R06 & -- & -- & R06 & -- \\
+D2 & BD de auditoría & Almacén & -- & -- & R14 & R05 & -- & -- \\
+FL1 & Flujo navegador--servidor (LC1) & Flujo & -- & R01 & -- & R01, R12 & -- & -- \\
+LC2 & Límite otro origen--API & Límite de confianza & R07, R10 & R10 & -- & R07 & -- & -- \\
+LC3 & Límite red--rutas administrativas & Límite de confianza & R11 & -- & -- & -- & -- & R11 \\
+\bottomrule
+\multicolumn{9}{l}{\textit{S}: suplantación · \textit{T}: manipulación · \textit{R}: repudio · \textit{I}: divulgación · \textit{D}: denegación · \textit{E}: elevación de privilegios.}
+\end{tabularx}
+\end{table*}
+
+% REDACTAR (1 párrafo): qué muestra la tabla. Ej. de datos a comentar:
+% la API (P2) concentra la mayoría de amenazas; la web (P3) no tiene
+% riesgos nuevos porque ya tenía token CSRF; el repudio (R14) solo aparece
+% en la bitácora.
+
+\section{Matriz de riesgos}
+\label{sec:riesgos}
+
+% REDACTAR (1-2 párrafos): método probabilidad x impacto, de dónde salen
+% los valores (evidencia de la Fase 1 y análisis del código) y diferencia
+% entre riesgo inherente y residual.
+
+\begin{table*}[tbp]
+\centering\footnotesize
+\caption{Escalas de probabilidad e impacto.}
+\label{tab:escalas}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{c l L}
+\toprule
+\textbf{Valor} & \textbf{Probabilidad} & \textbf{Criterio} \\
+\midrule
+1 & Rara & Requiere condiciones que el control elimina; no reproducible en Fase 3. \\
+2 & Improbable & Requiere conocimiento interno o condiciones poco comunes. \\
+3 & Posible & Reproducible con herramientas públicas y conocimiento técnico medio. \\
+4 & Probable & Reproducido en la Fase 1 con una petición simple. \\
+5 & Casi segura & Visible sin atacar: la respuesta normal del sistema lo expone. \\
+\midrule
+\textbf{Valor} & \textbf{Impacto} & \textbf{Criterio} \\
+\midrule
+1 & Insignificante & Sin efecto sobre datos ni servicio. \\
+2 & Menor & Información técnica que facilita el reconocimiento. \\
+3 & Moderado & Exposición de datos personales o de la estructura interna. \\
+4 & Mayor & Modificación o borrado de datos de negocio, o suplantación de un usuario. \\
+5 & Crítico & Control administrativo del sistema o captura de credenciales. \\
+\midrule
+\multicolumn{3}{l}{Nivel de riesgo $R = P \times I$:\enspace \colorbox{rBajo}{1--4 Bajo}\enspace \colorbox{rMedio}{5--9 Medio}\enspace
+\colorbox{rAlto}{10--16 Alto}\enspace \colorbox{rCritico}{20--25 Crítico}} \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{table*}[tbp]
+\centering\footnotesize
+\caption{Riesgo inherente (antes de los controles).}
+\label{tab:riesgo-inherente}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{l L c l c c c l}
+\toprule
+\textbf{ID} & \textbf{Amenaza} & \textbf{STRIDE} & \textbf{Elemento} & \textbf{Fuente} & \textbf{P} & \textbf{I} & \textbf{Riesgo} \\
+\midrule
+R01 & Degradación a HTTP e intercepción del tráfico (sin HSTS, SSL stripping) & T, I & FL1 & F1 & 3 & 5 & \cellcolor{rAlto}15~Alto \\
+R02 & MIME sniffing y fuga de URL en Referer (sin nosniff ni Referrer-Policy) & I & P1 & F1 & 3 & 2 & \cellcolor{rMedio}6~Medio \\
+R03 & Fuga de la versión de PostgreSQL en /api/salud & I & P2 & F1 & 5 & 2 & \cellcolor{rAlto}10~Alto \\
+R04 & Documentación Swagger/OpenAPI pública & I & P2 & F1 & 5 & 3 & \cellcolor{rAlto}15~Alto \\
+R05 & Exposición de trazas de error (/traza) & I & D2 & F1 & 4 & 4 & \cellcolor{rAlto}16~Alto \\
+R06 & Método DELETE innecesario en usuarios & T, D & P2, D1 & F1 & 3 & 4 & \cellcolor{rAlto}12~Alto \\
+R07 & Peticiones desde orígenes no autorizados (sin CORS explícito) & S, I & LC2 & F1 & 3 & 3 & \cellcolor{rMedio}9~Medio \\
+R08 & Asignación masiva / over-posting (\texttt{rol}, \texttt{es\_admin}) & T, E & P2 & F1 & 4 & 4 & \cellcolor{rAlto}16~Alto \\
+R09 & Tipos de dato incorrectos & T & P2 & F1 & 2 & 3 & \cellcolor{rMedio}6~Medio \\
+R10 & CSRF contra la API desde un sitio externo & S, T & LC2 & F1 & 4 & 4 & \cellcolor{rAlto}16~Alto \\
+R11 & Acceso a rutas administrativas desde cualquier IP & S, E & LC3 & LB & 4 & 5 & \cellcolor{rCritico}20~Crítico \\
+R12 & Datos sensibles en la URL (cédula, RUC, correo en \texttt{?buscar=}) & I & FL1 & LB & 4 & 3 & \cellcolor{rAlto}12~Alto \\
+R13 & API sin autenticación ni control de roles & S, E & P2 & LB & 5 & 5 & \cellcolor{rCritico}25~Crítico \\
+R14 & IP falsificable en la bitácora (X-Forwarded-For) & R & D2 & V & 3 & 3 & \cellcolor{rMedio}9~Medio \\
+R15 & Fuerza bruta sobre el login (sin límite de intentos) & S & P2 & LB & 3 & 4 & \cellcolor{rAlto}12~Alto \\
+\bottomrule
+\multicolumn{8}{l}{Fuente: F1 = Fase 1 (fase1\_20261210\_072152); LB = análisis de línea base del código; V = verificación sobre \texttt{main}.}
+\end{tabularx}
+\end{table*}
+
+% REDACTAR (1 párrafo): lectura del riesgo inherente. Datos: cuántos
+% críticos/altos/medios (ver guion), cuáles son los críticos y por qué.
+
+\begin{table*}[tbp]
+\centering\footnotesize
+\caption{Riesgo residual (después de los controles, Fase 3).}
+\label{tab:riesgo-residual}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{l c l c c l L}
+\toprule
+\textbf{ID} & \textbf{Control} & \textbf{Inherente} & \textbf{P'} & \textbf{I'} & \textbf{Residual} & \textbf{Observación} \\
+\midrule
+R01 & C3 & \cellcolor{rAlto}15~Alto & 1 & 5 & \cellcolor{rMedio}5~Medio & HSTS 1 año; puerto solo TLS; certificado autofirmado \\
+R02 & C3 & \cellcolor{rMedio}6~Medio & 1 & 2 & \cellcolor{rBajo}2~Bajo & -- \\
+R03 & C2 & \cellcolor{rAlto}10~Alto & 1 & 2 & \cellcolor{rBajo}2~Bajo & -- \\
+R04 & C2 & \cellcolor{rAlto}15~Alto & 1 & 3 & \cellcolor{rBajo}3~Bajo & Depende de MOSTRAR\_DOCS=false \\
+R05 & C2 & \cellcolor{rAlto}16~Alto & 1 & 4 & \cellcolor{rBajo}4~Bajo & -- \\
+R06 & C2 & \cellcolor{rAlto}12~Alto & 1 & 4 & \cellcolor{rBajo}4~Bajo & -- \\
+R07 & C1 & \cellcolor{rMedio}9~Medio & 1 & 3 & \cellcolor{rBajo}3~Bajo & -- \\
+R08 & C4 & \cellcolor{rAlto}16~Alto & 1 & 4 & \cellcolor{rBajo}4~Bajo & -- \\
+R09 & C4 & \cellcolor{rMedio}6~Medio & 2 & 2 & \cellcolor{rBajo}4~Bajo & Coerción laxa (\texttt{"yes"} $\to$ \texttt{true}) \\
+R10 & C5 & \cellcolor{rAlto}16~Alto & 1 & 4 & \cellcolor{rBajo}4~Bajo & -- \\
+R11 & C6 & \cellcolor{rCritico}20~Crítico & 1 & 5 & \cellcolor{rMedio}5~Medio & IP real del socket, sin confiar en X-Forwarded-For \\
+R12 & C7 & \cellcolor{rAlto}12~Alto & 2 & 2 & \cellcolor{rBajo}4~Bajo & Filtro \texttt{usuario} de auditoría sigue por GET \\
+R13 & -- & \cellcolor{rCritico}25~Crítico & 4 & 5 & \cellcolor{rCritico}20~Crítico & Tema 1, fuera de alcance; X-Usuario desactivado \\
+R14 & -- & \cellcolor{rMedio}9~Medio & 3 & 3 & \cellcolor{rMedio}9~Medio & Sin control en el Tema 3 \\
+R15 & -- & \cellcolor{rAlto}12~Alto & 3 & 4 & \cellcolor{rAlto}12~Alto & Sin control en el Tema 3 \\
+\bottomrule
+\end{tabularx}
+
+\vspace{4pt}
+\begin{tabularx}{\textwidth}{l L l L}
+\textbf{C1} & CORS con lista blanca de orígenes & \textbf{C2} & Métodos y endpoints mínimos \\
+\textbf{C3} & HTTPS y cabeceras de seguridad & \textbf{C4} & Validación de esquemas y tipos (anti asignación masiva) \\
+\textbf{C5} & Protección anti-CSRF & \textbf{C6} & Lista blanca de IP para rutas administrativas \\
+\textbf{C7} & Datos sensibles solo en el cuerpo POST & \textbf{} &  \\
+\textbf{--} & Sin control en el Tema 3 (riesgo aceptado) & & \\
+\end{tabularx}
+\end{table*}
+
+\begin{figure*}[tbp]
+\centering
+\begin{minipage}[t]{0.48\linewidth}\centering
+\textbf{Riesgo inherente}\\[2pt]
+\renewcommand{\arraystretch}{1.6}\scriptsize
+\begin{tabular}{c|*{5}{C{1.0cm}|}}
+\cline{2-6}
+\textbf{5} & \cellcolor{rMedio} & \cellcolor{rAlto}R03 & \cellcolor{rAlto}R04 & \cellcolor{rCritico} & \cellcolor{rCritico}R13 \\ \cline{2-6}
+\textbf{4} & \cellcolor{rBajo} & \cellcolor{rMedio} & \cellcolor{rAlto}R12 & \cellcolor{rAlto}\shortstack{R05\\R08\\R10} & \cellcolor{rCritico}R11 \\ \cline{2-6}
+\textbf{3} & \cellcolor{rBajo} & \cellcolor{rMedio}R02 & \cellcolor{rMedio}\shortstack{R07\\R14} & \cellcolor{rAlto}\shortstack{R06\\R15} & \cellcolor{rAlto}R01 \\ \cline{2-6}
+\textbf{2} & \cellcolor{rBajo} & \cellcolor{rBajo} & \cellcolor{rMedio}R09 & \cellcolor{rMedio} & \cellcolor{rAlto} \\ \cline{2-6}
+\textbf{1} & \cellcolor{rBajo} & \cellcolor{rBajo} & \cellcolor{rBajo} & \cellcolor{rBajo} & \cellcolor{rMedio} \\ \cline{2-6}
+\multicolumn{1}{c}{} & \multicolumn{1}{c}{\textbf{1}} & \multicolumn{1}{c}{\textbf{2}} & \multicolumn{1}{c}{\textbf{3}} & \multicolumn{1}{c}{\textbf{4}} & \multicolumn{1}{c}{\textbf{5}} \\
+\multicolumn{1}{c}{} & \multicolumn{5}{c}{Impacto} \\
+\end{tabular}
+\label{fig:mapa-inherente}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.48\linewidth}\centering
+\textbf{Riesgo residual}\\[2pt]
+\renewcommand{\arraystretch}{1.6}\scriptsize
+\begin{tabular}{c|*{5}{C{1.0cm}|}}
+\cline{2-6}
+\textbf{5} & \cellcolor{rMedio} & \cellcolor{rAlto} & \cellcolor{rAlto} & \cellcolor{rCritico} & \cellcolor{rCritico} \\ \cline{2-6}
+\textbf{4} & \cellcolor{rBajo} & \cellcolor{rMedio} & \cellcolor{rAlto} & \cellcolor{rAlto} & \cellcolor{rCritico}R13 \\ \cline{2-6}
+\textbf{3} & \cellcolor{rBajo} & \cellcolor{rMedio} & \cellcolor{rMedio}R14 & \cellcolor{rAlto}R15 & \cellcolor{rAlto} \\ \cline{2-6}
+\textbf{2} & \cellcolor{rBajo} & \cellcolor{rBajo}\shortstack{R09\\R12} & \cellcolor{rMedio} & \cellcolor{rMedio} & \cellcolor{rAlto} \\ \cline{2-6}
+\textbf{1} & \cellcolor{rBajo} & \cellcolor{rBajo}\shortstack{R02\\R03} & \cellcolor{rBajo}\shortstack{R04\\R07} & \cellcolor{rBajo}\shortstack{R05\\R06\\R08\\R10} & \cellcolor{rMedio}\shortstack{R01\\R11} \\ \cline{2-6}
+\multicolumn{1}{c}{} & \multicolumn{1}{c}{\textbf{1}} & \multicolumn{1}{c}{\textbf{2}} & \multicolumn{1}{c}{\textbf{3}} & \multicolumn{1}{c}{\textbf{4}} & \multicolumn{1}{c}{\textbf{5}} \\
+\multicolumn{1}{c}{} & \multicolumn{5}{c}{Impacto} \\
+\end{tabular}
+\label{fig:mapa-residual}
+\end{minipage}
+\caption{Mapas de calor probabilidad (filas) por impacto (columnas), antes y después de los controles.}
+\label{fig:mapas-calor}
+\end{figure*}
+
+% REDACTAR (1-2 párrafos): comparación de los dos mapas y riesgos que
+% quedan: R13 (API sin autenticación, Tema 1), R14 y R15. Por qué se
+% aceptan y qué control los cerraría.
+

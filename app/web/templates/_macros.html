@@ -1,0 +1,83 @@
+{# Macros compartidas. Importar con: {% import "_macros.html" as m with context %} #}
+
+{% macro csrf() -%}
+<input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+{%- endmacro %}
+
+{% macro paginacion(pag) -%}
+{% if pag.total %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+  <small class="text-body-secondary">Mostrando {{ pag.desde }}–{{ pag.hasta }} de {{ pag.total }} registros</small>
+  {% if pag.paginas > 1 %}
+  <nav aria-label="Paginación">
+    <ul class="pagination pagination-sm mb-0">
+      <li class="page-item {{ 'disabled' if pag.pagina == 1 }}"><a class="page-link" href="{{ url_pagina(request, 1) }}" aria-label="Primera">&laquo;</a></li>
+      <li class="page-item {{ 'disabled' if pag.pagina == 1 }}"><a class="page-link" href="{{ url_pagina(request, pag.pagina - 1) }}" aria-label="Anterior">&lsaquo;</a></li>
+      {% for n in pag.ventana() %}
+      <li class="page-item {{ 'active' if n == pag.pagina }}"><a class="page-link" href="{{ url_pagina(request, n) }}">{{ n }}</a></li>
+      {% endfor %}
+      <li class="page-item {{ 'disabled' if pag.pagina == pag.paginas }}"><a class="page-link" href="{{ url_pagina(request, pag.pagina + 1) }}" aria-label="Siguiente">&rsaquo;</a></li>
+      <li class="page-item {{ 'disabled' if pag.pagina == pag.paginas }}"><a class="page-link" href="{{ url_pagina(request, pag.paginas) }}" aria-label="Última">&raquo;</a></li>
+    </ul>
+  </nav>
+  {% endif %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro celda(columna, valor) -%}
+{% if columna.tipo == 'bool' -%}
+<td>{% if valor %}<span class="badge text-bg-success-subtle text-success-emphasis">Sí</span>{% else %}<span class="badge text-bg-secondary">No</span>{% endif %}</td>
+{%- elif columna.tipo == 'dinero' -%}
+<td class="text-end text-nowrap">{{ valor|dinero }}</td>
+{%- elif columna.tipo == 'numero' -%}
+<td class="text-end">{{ valor }}</td>
+{%- elif columna.tipo == 'codigo' -%}
+<td><code>{{ valor }}</code></td>
+{%- else -%}
+<td>{{ valor }}</td>
+{%- endif %}
+{%- endmacro %}
+
+{% macro estado(valor) -%}
+{% set clases = {'EMITIDA': 'text-bg-primary', 'PAGADA': 'text-bg-success', 'ANULADA': 'text-bg-secondary',
+                 'PENDIENTE': 'text-bg-warning', 'RECIBIDA': 'text-bg-success'} %}
+<span class="badge {{ clases.get(valor, 'text-bg-light') }}">{{ valor }}</span>
+{%- endmacro %}
+
+{% macro operacion(valor) -%}
+{% set clases = {'INSERT': 'text-bg-success', 'UPDATE': 'text-bg-primary', 'DELETE': 'text-bg-danger',
+                 'SELECT': 'text-bg-light border', 'LOGIN': 'text-bg-info', 'LOGOUT': 'text-bg-secondary'} %}
+<span class="badge {{ clases.get(valor, 'text-bg-light') }}">{{ valor }}</span>
+{%- endmacro %}
+
+{% macro campo(c, valor, opciones, deshabilitado=false) -%}
+<div class="col-md-{{ c.ancho }}">
+{% if c.tipo == 'checkbox' %}
+  <div class="form-check form-switch mt-2">
+    <input class="form-check-input" type="checkbox" role="switch" id="f-{{ c.nombre }}" name="{{ c.nombre }}"
+           {{ 'checked' if valor and valor != 'false' }} {{ 'disabled' if deshabilitado }}>
+    <label class="form-check-label" for="f-{{ c.nombre }}">{{ c.etiqueta }}</label>
+  </div>
+{% else %}
+  <label class="form-label" for="f-{{ c.nombre }}">{{ c.etiqueta }}{% if c.requerido %} <span class="text-danger">*</span>{% endif %}</label>
+  {% if c.tipo == 'select' %}
+  <select class="form-select" id="f-{{ c.nombre }}" name="{{ c.nombre }}" {{ 'required' if c.requerido }} {{ 'disabled' if deshabilitado }}>
+    <option value="">— Seleccione —</option>
+    {% for v, texto in opciones %}
+    <option value="{{ v }}" {{ 'selected' if valor is not none and valor|string == v|string }}>{{ texto }}</option>
+    {% endfor %}
+  </select>
+  {% elif c.tipo == 'textarea' %}
+  <textarea class="form-control" id="f-{{ c.nombre }}" name="{{ c.nombre }}" rows="3" {{ 'required' if c.requerido }}
+            {{ 'disabled' if deshabilitado }}>{{ valor if valor is not none }}</textarea>
+  {% else %}
+  <input class="form-control" type="{{ c.tipo }}" id="f-{{ c.nombre }}" name="{{ c.nombre }}"
+         value="{{ valor if valor is not none }}" {{ 'required' if c.requerido }} {{ 'disabled' if deshabilitado }}
+         {% for k, v in c.attrs.items() %}{{ k }}="{{ v }}" {% endfor %}>
+  {% endif %}
+  <div class="invalid-feedback">Revise este campo: es obligatorio o tiene un formato inválido.</div>
+  {% if c.ayuda %}<div class="form-text">{{ c.ayuda }}</div>{% endif %}
+{% endif %}
+</div>
+{%- endmacro %}

@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block titulo %}Nueva factura{% endblock %}
+{% block contenido %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="/ventas/facturas">Facturas</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Nueva factura</li>
+  </ol>
+</nav>
+<h1 class="h4 mb-3"><i class="bi bi-receipt-cutoff me-2"></i>Nueva factura</h1>
+
+<form method="post" action="/ventas/facturas/nueva" class="needs-validation" novalidate id="form-factura">
+  {{ m.csrf() }}
+  <div class="card mb-3">
+    <div class="card-body row g-3">
+      <div class="col-md-6">
+        <label class="form-label" for="cliente_id">Cliente <span class="text-danger">*</span></label>
+        <select class="form-select" id="cliente_id" name="cliente_id" required>
+          <option value="">— Seleccione un cliente —</option>
+          {% for v, t in clientes %}<option value="{{ v }}" {{ 'selected' if valores.get('cliente_id')|string == v|string }}>{{ t }}</option>{% endfor %}
+        </select>
+        <div class="invalid-feedback">Seleccione el cliente.</div>
+        <div class="form-text"><a href="/ventas/clientes/nuevo">¿Cliente nuevo? Regístrelo aquí.</a></div>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" for="bodega_id">Bodega de despacho <span class="text-danger">*</span></label>
+        <select class="form-select" id="bodega_id" name="bodega_id" required>
+          {% for v, t in bodegas %}<option value="{{ v }}" {{ 'selected' if valores.get('bodega_id')|string == v|string }}>{{ t }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" for="observacion">Observación</label>
+        <input class="form-control" id="observacion" name="observacion" maxlength="255" value="{{ valores.get('observacion') or '' }}">
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+      <span class="fw-semibold">Productos</span>
+      <button type="button" class="btn btn-sm btn-outline-primary" id="agregar-linea"><i class="bi bi-plus-lg"></i> Agregar producto</button>
+    </div>
+    <div class="table-responsive">
+      <table class="table align-middle mb-0 tabla-lineas">
+        <thead><tr><th>Producto</th><th class="text-end">Cantidad</th><th class="text-end">Precio unit.</th><th class="text-end">Descuento</th><th class="text-end">IVA</th><th class="text-end">Subtotal</th><th class="text-end">Total</th><th></th></tr></thead>
+        <tbody id="lineas"></tbody>
+      </table>
+    </div>
+    <div class="card-footer bg-transparent">
+      <div class="row justify-content-end">
+        <div class="col-sm-7 col-md-5 col-lg-4">
+          <dl class="row mb-0 totales">
+            <dt class="col-6 fw-normal text-body-secondary">Subtotal</dt><dd class="col-6 text-end mb-1" id="tot-subtotal">$ 0.00</dd>
+            <dt class="col-6 fw-normal text-body-secondary">IVA</dt><dd class="col-6 text-end mb-1" id="tot-iva">$ 0.00</dd>
+            <dt class="col-6 fs-5">Total</dt><dd class="col-6 text-end fs-5 fw-semibold mb-0" id="tot-total">$ 0.00</dd>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex gap-2">
+    <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg me-1"></i> Emitir factura</button>
+    <a href="/ventas/facturas" class="btn btn-outline-secondary">Cancelar</a>
+  </div>
+  <p class="small text-body-secondary mt-3 mb-0"><i class="bi bi-shield-check me-1"></i>La factura, la salida de stock y el kardex se guardan en una sola transacción; si algo falla no se guarda nada y el error queda en la auditoría.</p>
+</form>
+<script id="datos-productos" type="application/json">{{ productos|tojson }}</script>
+<script id="datos-filas" type="application/json">{{ valores.get('detalles', [])|tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/lineas.js"></script>
+<script nonce="{{ csp_nonce(request) }}">
+  iniciarLineas({
+    modo: 'venta',
+    productos: JSON.parse(document.getElementById('datos-productos').textContent),
+    filas: JSON.parse(document.getElementById('datos-filas').textContent),
+    cuerpo: '#lineas', bodega: '#bodega_id', botonAgregar: '#agregar-linea',
+    totales: { subtotal: '#tot-subtotal', iva: '#tot-iva', total: '#tot-total' }
+  });
+</script>
+{% endblock %}

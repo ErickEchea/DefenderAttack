@@ -1,0 +1,279 @@
+\section{Normativa NIST SP 800-53 Rev. 5}
+La publicación especial NIST SP 800-53, Revisión 5 es el catálogo de controles 
+de seguridad y privacidad del Instituto Nacional de Estándares y Tecnología 
+de Estados Unidos (NIST) \cite{nist80053r5}. Se publicó en septiembre del 2020 
+y su versión vigente es la 5.2.0 de agosto de 2025, aunque fue pensada para los 
+sistemas del gobierno federal de estados Unidos se usa ampliamente como referencia 
+en todo tipo de organizaciones \cite{nist80053r5web}, en nuestro trabajo la usamos 
+para justificar técnicamente cada control implementado en nuestro sistema
+
+En la Revisión 5 de la normativa NIST, los controles están redactados en función 
+del resultado que se quiere lograr y no de quién debe aplicarlos,muchos controles 
+tienen parámetros que la organización debe definir por ejemplo qué entradas se 
+validan o qué servicios se consideran innecesarios \cite{nist80053r5news}, a 
+continuacion se indica qué exige cada control, cómo lo cumple nuestro software, 
+cómo se comprobó y qué limitaciones quedan. 
+
+
+\subsection{SC-8 Confidencialidad e integridad en la transmisión}
+\textbf{Qué exige el control:} 
+SC-8 exige proteger la confidencialidad y la integridad de la información 
+mientras viaja por la red y su mejora SC-8(1) indica hacerlo con mecanismos 
+criptográficos \cite{nist80053r5}, ya en la practica para servicios web esto 
+significa usar TLS bien configurado \cite{nist80052r2}.
+\textbf{Cómo lo cumple el software:} 
+La API se pasa solo por HTTPS con un certificado local generado por scripts/generar\_certificado.py,
+de modo que contraseñas, tokens y cookies viajan cifrados y cuando la conexión 
+es HTTPS la respuesta incluye la cabecera HSTS con una vigencia de un año,
+que obliga al navegador a usar siempre HTTPS con el sitio y evita que lo devuelvan a HTTP \cite{rfc6797},
+las cookies de sesión y de CSRF llevan el atributo Secure, así el navegador nunca las 
+envía por una conexión sin cifrar, ademas toda respuesta incluye X-Content-Type-Options: nosniff y 
+Referrer-Policy: strict-origin-when-cross-origin, que impiden que el navegador interprete 
+un archivo como otro tipo de contenido y que la URL completa se filtre a otros sitios.
+\textbf{Ataque de prueba y resultado antes/después:} 
+Al inicio faltaban HSTS, nosniff y Referrer-Policy, una ves ya aplicado el control la 
+petición curl.exe -k -s -D - -o NUL https://localhost:8000/login devolvió strict-transport-security: max-age=31536000; includeSubDomains, 
+x-content-type-options: nosniff, referrer-policy: strict-origin-when-cross-origin
+y las cookies tiendasys\_csrf y tiendasys\_sesion con Secure, la misma petición por HTTP 
+plano curl.exe -i http://localhost:8000/login no obtuvo respuesta Empty reply from server, 
+lo que confirma que el servidor no atiende conexiones sin cifrar.
+
+\subsection{CM-7 Funcionalidad mínima}
+\textbf{Qué exige el control:} 
+CM-7 exige configurar el sistema para que ofrezca solo las funciones esenciales 
+y prohibir o restringir las funciones, puertos, protocolos y servicios que no 
+hacen falta \cite{nist80053r5}, cada función sin restringir se combierte en una
+puerta abiertavpara un atacante.
+\textbf{Cómo lo cumple el software:} 
+Se redujo la superficie de la API de cuatro formas, los usuarios ya no se pueden 
+borrar, el recurso se registra sin DELETE porque deben desactivarse para no 
+romper la auditoría, se eliminó el endpoint /api/auditoria/errores/\{id\}/traza, 
+que mostraba errores internos completos, el endpoint /api/salud ahora solo 
+indica si el sistema funciona sin revelar la versión de PostgreSQL y por 
+ultimo la documentación Swagger y la cabecera de pruebas X-Usuario quedan 
+apagadas por defecto, OWASP incluye entre los riesgos de las API los endpoints 
+de depuración expuestos y las versiones o rutas que nadie controla \cite{owaspapi2023}.
+\textbf{Ataque de prueba y resultado antes/después:} 
+En un inicio DELETE /api/seguridad/usuarios/999999 respondía 404, la ruta existía y solo 
+faltaba el usuario, la ruta de la traza respondía 200 con el error completo, 
+/api/salud mostraba la versión exacta de PostgreSQL y /docs era público, una ves 
+aplicado el control el DELETE respondió 405 Method Not Allowed con la cabecera allow: GET
+la ruta de la traza respondió 404 Not Found y /api/salud devolvió únicamente estado:ok.
+
+
+\subsection{AC-4 Control del flujo de información}
+\textbf{Qué exige el control:} 
+AC-4 exige controlar por dónde nomas puede circular la información, tanto 
+dentro del sistema como entre el sistema y otros sistemas conectados, de 
+acuerdo con reglas aprobadas \cite{nist80053r5}, su objetivo principla
+es que los datos solo vayan a destinos permitidos.
+\textbf{Cómo lo cumple el software:} 
+La API define una política CORS con lista blanca, estes es el mecanismo con 
+el que el navegador decide si una página de otro sitio puede leer las 
+respuestas de la API \cite{whatwgfetch}, la configuración realizada
+solo autoriza los orígenes de CSRF\_ORIGENES\_CONFIABLES, no permite credenciales 
+entre orígenes y limita los métodos y cabeceras aceptados, se reutiliza 
+la misma lista del anti-CSRF para que no existan dos reglas distintas 
+que puedan contradecirse, una configuración CORS demasiado permisiva 
+es uno de los errores de configuración que señala OWASP \cite{owaspapi2023}.
+\textbf{Ataque de prueba y resultado antes/después:} 
+Se envió una petición de verificación previa (OPTIONS /api/) con Origin: http://attacker.example, 
+y la respuesta fue 405, sin ninguna política CORS, una ves aplicado el control respondió 
+400 Bad Request con el mensaje Disallowed CORS origin y sin la cabecera Access-Control-Allow-Origin, 
+por lo que el navegador no permite a ese sitio leer la respuesta.
+
+\subsection{SC-7 Protección de frontera}
+\textbf{Qué exige el control:} 
+SC-7 exige vigilar y controlar las comunicaciones en las interfaces externas 
+del sistema y en sus interfaces internas importantes y conectarse con otros 
+sistemas solo a través de interfaces controladas \cite{nist80053r5}.
+\textbf{Cómo lo cumple el software:} 
+En una API web la frontera es el punto por el que entran todas las peticiones,
+en nuestro sistema todas pasan por una misma cadena de middlewares en app/main.py
+antes de llegar a la lógica del negocio, dentro de esa cadena la política CORS
+decide qué sitios externos pueden comunicarse con la API desde el navegador y cuáles no, 
+y los rechazos de seguridad quedan registrados lo cual permite vigilar los intentos.
+\textbf{Ataque de prueba y resultado antes/después:} 
+Se realizo la la misma prueba que en el control AC-4, la petición desde 
+http://attacker.example pasó de no tener ninguna política a ser rechazada 
+explícitamente con 400 Disallowed CORS origin
+
+\subsection{SC-7(5) Denegar por defecto}
+\textbf{Qué exige el control:} 
+Es una mejora del control SC-7 que pide que el tráfico se niegue por defecto y que 
+solo se permita lo que está autorizado de forma expresa \cite{nist80053r5}, es el 
+enfoque de lista blanca opuesto a bloquear solo lo que se sabe que es malo.
+\textbf{Cómo lo cumple el software:} 
+La lista blanca de IP bloquea con 403 IP\_NO\_AUTORIZADA, cualquier petición a 
+las rutas administrativas que no venga de una dirección incluida en ADMIN\_IPS\_PERMITIDAS,
+por defecto solo se permiten 127.0.0.1 y ::1, es decir el propio equipo, cualquier 
+otra dirección se queda fuera, sin necesidad de conocerla de antemano el mismo criterio 
+se aplica a los orígenes en CORS y en el anti-CSRF.
+\textbf{Ataque de prueba y resultado antes/después:} 
+Antes el control no existía y cualquier IP llegaba a las rutas administrativas,
+una ves aplicado el control las 14 comprobaciones de la lista de IP fueron correctas
+y se comprueba que 127.0.0.1 y ::1 pudieron entrar y la IP 203.0.113.50 fue 
+bloqueada con 403 en cinco rutas administrativas igualq que cuadno se intento 
+falsificar X-Forwarded-For: 127.0.0.1, y el intento quedó auditado con la IP real,
+esa misma IP sí pudo usar rutas no administrativas como /api/salud y /login y las
+respuestas 403 conservaron todas las cabeceras de seguridad.
+
+\subsection{SI-10 Validación de entradas}
+\textbf{Qué exige el control:} 
+SI-10 exige comprobar que la información que recibe el sistema sea válida, tanto 
+en su forma (tipo, longitud, estructura) como en su contenido \cite{nist80053r5}, 
+las entradas mal formadas o inesperadas son la vía de muchos ataques \cite{owaspinput}.
+\textbf{Cómo lo cumple el software:} 
+Todos los esquemas de entrada heredan de EsquemaEntrada, configurada con extra="forbid",
+esto significa que la API solo acepta algunos campos como cuando, si alguien agrega campos como "rol":"admin" o 
+es\_admin":true, la petición se rechaza antes de llegar a la base de datos, este ataque 
+se conoce como asignación masiva \cite{owaspmass} y OWASP lo incluye en su lista de 
+riesgos de API \cite{owaspapi2023}, los tipos también se validan, un arreglo donde se espera 
+texto produce un error 422, las búsquedas usan el esquema BusquedaEntrada, con un máximo 
+de 100 caracteres y el anti-CSRF valida que el token recibido coincida con el esperado.
+\textbf{Ataque de prueba y resultado antes/después:} 
+En un inicio, POST /api/seguridad/usuarios con "rol":"admin" y "es\_admin":true respondía 201,
+el usuario se creaba y los campos extra se ignoraban en silencio, una ves aplicado el 
+control la misma petición respondió 422 Unprocessable Entity con el error extra\_forbidden 
+en ambos campos y el usuario no se creó, al enviar nombre\_completo como un arreglo (["a","b"]), 
+la respuesta fue 422 con el error string\_type, igual que en el incio.
+
+\subsection{SI-10(5) Formatos predefinidos de entrada}
+\textbf{Qué exige el control:} 
+Esta mejora pide que el sistema solo use entradas que provengan de fuentes confiables 
+o que tengan formatos aprobados \cite{nist80053r5}.
+\textbf{Cómo lo cumple el software:} 
+En cuanto al formato la API trabaja con una lista cerrada de campos por operacióm , es decir 
+todo lo que no esté declarado se rechaza, las búsquedas solo se aceptan en el cuerpo 
+de un POST /api/<recurso>/buscar con formato JSON estricto, el antiguo parámetro ?buscar= de 
+la URL se ignora. En la web el formulario envía la búsqueda por POST la guarda en la sesión 
+y redirige a una URL limpia (patrón Post/Redirect/Get), así los términos de búsqueda, 
+que pueden ser cédulas, nombres o correos, no quedan en el historial, en los registros 
+del servidor ni en la cabecera Referer, problema descrito en CWE-598 \cite{cwe598}, 
+en cuanto a la fuente las operaciones de escritura solo se aceptan desde los orígenes 
+de la lista blanca.
+\textbf{Ataque de prueba y resultado antes/después:} 
+en un inicio las búsquedas viajaban como ?buscar=<término> y quedaban visibles en la URL, 
+una ves aplicado el control POST /api/catalogo/productos/buscar con el cuerpo "buscar":"a" 
+respondió 200 con la lista de productos mientras que la misma búsqueda con un campo 
+no declarado "campo\_raro" fue rechazada con 422 extra\_forbidden, en la web la verificación 
+del equipo mostró que buscar en Stock por bodega redirige a /inventario/stock sin el término 
+en la URL.
+
+
+\subsection{AC-3 Aplicación del control de acceso}
+\textbf{Qué exige el control:} 
+AC-3 exige que el sistema haga cumplir las autorizaciones aprobadas para acceder 
+a la información y a los recursos, según la política de acceso definida \cite{nist80053r5}. 
+No basta con definir quién puede hacer qué, ya que el propio sistema debe 
+impedir los accesos que no corresponden.
+\textbf{Cómo lo cumple el software:} 
+Se aplican dos mecanismos, el primero que es la protección anti-CSRF y el middleware que lo que 
+hace esque toda petición que modifica datos (POST, PUT, PATCH o DELETE) solo se acepta si 
+viene de un origen de la lista blanca y cuando la envía un navegador, si trae un token secreto 
+que coincide con el guardado en la sesión, asi otro sitio web no puede aprovechar la sesión 
+ya abierta de un usuario para hacerce pasar por el, que es justamente el ataque que describe OWASP \cite{owaspcsrf}
+El segundo es la lista blanca de IP para las rutas administrativas de usuarios, roles y auditoría 
+que dice que solo los equipos autorizados pueden llegar a ellas y la IP se toma de la conexión 
+real y no de la cabecera X-Forwarded-Forx, que el atacante puede inventar.
+\textbf{Ataque de prueba y resultado antes/después:} 
+Se envió POST /api/seguridad/roles con Origin: http://attacker.example y respondió 201, y creó el rol. 
+En la siguiente prueba ya aplicando el control respondió 403 Forbidden con el código CSRF\_INVALIDO y el rechazo quedó 
+registrado con un número de error, el script scripts/probar\_csrf\_lista\_ip.py confirmó además 
+que la API rechaza peticiones con origen externo, con la cabecera Sec-Fetch-Site: cross-site sin token 
+o con un token inválido y que un formulario externo servido desde otro puerto no logró crear datos en 
+PostgreSQL, en la parte de lista de IP, todas las comprobaciones fueron correctas, la IP 203.0.113.50 quedó 
+bloqueada en las rutas administrativas, incluso cuando enviaba X-Forwarded-For: 127.0.0.1
+
+
+
+% Referencias
+% @techreport{nist80053r5,
+%   author      = {{Joint Task Force}},
+%   title       = {Security and Privacy Controls for Information Systems and Organizations},
+%   institution = {National Institute of Standards and Technology},
+%   type        = {NIST Special Publication},
+%   number      = {800-53 Rev. 5},
+%   year        = {2020},
+%   doi         = {10.6028/NIST.SP.800-53r5},
+%   url         = {https://doi.org/10.6028/NIST.SP.800-53r5}
+% }
+%
+% @misc{nist80053r5web,
+%   author       = {{National Institute of Standards and Technology}},
+%   title        = {{SP} 800-53 Rev. 5: Security and Privacy Controls for Information Systems and Organizations (página de la publicación, Release 5.2.0)},
+%   year         = {2025},
+%   howpublished = {\url{https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final}},
+%   note         = {Consultado el 9 de diciembre de 2026}
+% }
+%
+% @misc{nist80053r5news,
+%   author       = {{National Institute of Standards and Technology}},
+%   title        = {{SP} 800-53 Revision 5 Published},
+%   year         = {2020},
+%   howpublished = {\url{https://csrc.nist.gov/news/2020/sp-800-53-revision-5-published}},
+%   note         = {Consultado el 9 de diciembre de 2026}
+% }
+%
+% @techreport{nist80052r2,
+%   author      = {McKay, Kerry A. and Cooper, David A.},
+%   title       = {Guidelines for the Selection, Configuration, and Use of Transport Layer Security ({TLS}) Implementations},
+%   institution = {National Institute of Standards and Technology},
+%   type        = {NIST Special Publication},
+%   number      = {800-52 Rev. 2},
+%   year        = {2019},
+%   doi         = {10.6028/NIST.SP.800-52r2},
+%   url         = {https://doi.org/10.6028/NIST.SP.800-52r2}
+% }
+%
+% @misc{rfc6797,
+%   author       = {Hodges, Jeff and Jackson, Collin and Barth, Adam},
+%   title        = {{HTTP} Strict Transport Security ({HSTS})},
+%   series       = {RFC 6797},
+%   publisher    = {IETF},
+%   year         = {2012},
+%   howpublished = {\url{https://www.rfc-editor.org/rfc/rfc6797}}
+% }
+%
+% @misc{whatwgfetch,
+%   author       = {{WHATWG}},
+%   title        = {Fetch Standard (sección {CORS} protocol)},
+%   howpublished = {\url{https://fetch.spec.whatwg.org/}},
+%   note         = {Consultado el 9 de diciembre de 2026}
+% }
+%
+% @misc{owaspapi2023,
+%   author       = {{OWASP Foundation}},
+%   title        = {{OWASP API Security Top 10} -- 2023},
+%   year         = {2023},
+%   howpublished = {\url{https://owasp.org/API-Security/editions/2023/en/0x11-t10/}},
+%   note         = {Consultado el 9 de diciembre de 2026}
+% }
+%
+% @misc{owaspcsrf,
+%   author       = {{OWASP Foundation}},
+%   title        = {Cross-Site Request Forgery Prevention Cheat Sheet},
+%   howpublished = {\url{https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html}},
+%   note         = {Consultado el 9 de diciembre de 2026}
+% }
+%
+% @misc{owaspmass,
+%   author       = {{OWASP Foundation}},
+%   title        = {Mass Assignment Cheat Sheet},
+%   howpublished = {\url{https://cheatsheetseries.owasp.org/cheatsheets/Mass_Assignment_Cheat_Sheet.html}},
+%   note         = {Consultado el 9 de diciembre de 2026}
+% }
+%
+% @misc{owaspinput,
+%   author       = {{OWASP Foundation}},
+%   title        = {Input Validation Cheat Sheet},
+%   howpublished = {\url{https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html}},
+%   note         = {Consultado el 9 de diciembre de 2026}
+% }
+%
+% @misc{cwe598,
+%   author       = {{MITRE}},
+%   title        = {{CWE-598}: Use of {GET} Request Method With Sensitive Query Strings},
+%   howpublished = {\url{https://cwe.mitre.org/data/definitions/598.html}},
+%   note         = {Consultado el 9 de diciembre de 2026}
+% }

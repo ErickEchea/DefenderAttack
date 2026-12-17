@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block titulo %}Movimientos de inventario{% endblock %}
+{% block contenido %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h4 mb-0"><i class="bi bi-arrow-left-right me-2"></i>Movimientos de inventario (kardex)</h1>
+  <a href="/inventario/ajuste" class="btn btn-primary"><i class="bi bi-sliders me-1"></i> Ajustar stock</a>
+</div>
+<div class="card">
+  <div class="card-body">
+    <form class="row g-2 align-items-end mb-3" method="get">
+      <div class="col-sm-6 col-lg-3">
+        <label class="form-label small" for="bodega_id">Bodega</label>
+        <select class="form-select" id="bodega_id" name="bodega_id">
+          <option value="">Todas</option>
+          {% for v, t in bodegas %}<option value="{{ v }}" {{ 'selected' if filtros.bodega_id == v }}>{{ t }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-6 col-lg-4">
+        <label class="form-label small" for="producto_id">Producto</label>
+        <select class="form-select" id="producto_id" name="producto_id">
+          <option value="">Todos</option>
+          {% for v, t in productos %}<option value="{{ v }}" {{ 'selected' if filtros.producto_id == v }}>{{ t }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-6 col-lg-2">
+        <label class="form-label small" for="tipo">Tipo</label>
+        <select class="form-select" id="tipo" name="tipo">
+          <option value="">Todos</option>
+          {% for t in tipos %}<option value="{{ t }}" {{ 'selected' if filtros.tipo == t }}>{{ t|replace('_', ' ')|capitalize }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-funnel"></i> Filtrar</button>
+        <a href="/inventario/movimientos" class="btn btn-link">Limpiar</a>
+      </div>
+    </form>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0">
+        <thead><tr><th>#</th><th>Fecha</th><th>Bodega</th><th>Producto</th><th>Tipo</th><th class="text-end">Cantidad</th><th class="text-end">Antes</th><th class="text-end">Después</th><th>Referencia</th><th>Usuario</th><th>Observación</th></tr></thead>
+        <tbody>
+        {% for mv in filas %}
+          {% set entra = mv.tipo in ('ENTRADA', 'AJUSTE_POSITIVO') %}
+          <tr>
+            <td class="text-body-secondary">{{ mv.id }}</td>
+            <td class="text-nowrap small">{{ mv.fecha_hora|fecha }}</td>
+            <td>{{ mv.bodega.codigo }}</td>
+            <td><code>{{ mv.producto.codigo }}</code> {{ mv.producto.nombre }}</td>
+            <td><span class="badge {{ 'text-bg-success' if entra else 'text-bg-danger' }}">{{ mv.tipo|replace('_', ' ') }}</span></td>
+            <td class="text-end fw-semibold {{ 'text-success' if entra else 'text-danger' }}">{{ '+' if entra else '−' }}{{ mv.cantidad }}</td>
+            <td class="text-end">{{ mv.stock_anterior }}</td>
+            <td class="text-end">{{ mv.stock_resultante }}</td>
+            <td class="small">
+              {% if mv.referencia_tipo in ('FACTURA', 'ANULACION_FACTURA') and mv.referencia_id and yo.puede('ventas') %}
+                <a href="/ventas/facturas/{{ mv.referencia_id }}">{{ mv.referencia_tipo|replace('_', ' ') }} #{{ mv.referencia_id }}</a>
+              {% elif mv.referencia_tipo == 'ORDEN_COMPRA' and mv.referencia_id and yo.puede('compras') %}
+                <a href="/compras/ordenes/{{ mv.referencia_id }}">ORDEN COMPRA #{{ mv.referencia_id }}</a>
+              {% else %}
+                {{ mv.referencia_tipo|replace('_', ' ') }}{% if mv.referencia_id %} #{{ mv.referencia_id }}{% endif %}
+              {% endif %}
+            </td>
+            <td class="small">{{ mv.usuario.nombre_usuario if mv.usuario else '—' }}</td>
+            <td class="small">{{ mv.observacion or '' }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="11" class="text-center text-body-secondary py-4">No hay movimientos con esos filtros.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {{ m.paginacion(pag) }}
+  </div>
+</div>
+{% endblock %}

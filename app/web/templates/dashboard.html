@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block titulo %}Dashboard{% endblock %}
+{% block contenido %}
+{% set i = indicadores %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h4 mb-0"><i class="bi bi-speedometer2 me-2"></i>Dashboard</h1>
+  {% if yo.puede('ventas') %}<a href="/ventas/facturas/nueva" class="btn btn-primary"><i class="bi bi-receipt-cutoff me-1"></i> Nueva factura</a>{% endif %}
+</div>
+
+<div class="row g-3 mb-4">
+  {% set tarjetas = [
+    ('Productos activos', i.get('productos', 0), 'bi-box-seam', 'primary', '/catalogo/productos' if yo.puede('catalogo') else None),
+    ('Clientes activos', i.get('clientes', 0), 'bi-people', 'info', '/ventas/clientes' if yo.puede('ventas') else None),
+    ('Ventas del día', i.get('ventas_hoy', 0)|dinero, 'bi-cash-coin', 'success', '/ventas/facturas' if yo.puede('ventas') else None),
+    ('Stock bajo', i.get('stock_bajo', 0), 'bi-exclamation-triangle', 'warning', '/inventario/stock?bajo=1' if yo.puede('inventario') else None),
+    ('Errores (24 h)', i.get('errores_24h', 0), 'bi-bug', 'danger', '/auditoria/errores' if yo.puede('auditoria') else None),
+  ] %}
+  {% for titulo, valor, icono, color, enlace in tarjetas %}
+  <div class="col-6 col-md-4 col-xl">
+    <div class="card tarjeta-indicador h-100">
+      <div class="card-body d-flex align-items-center gap-3">
+        <div class="icono-indicador bg-{{ color }}-subtle text-{{ color }}-emphasis"><i class="bi {{ icono }}"></i></div>
+        <div class="min-w-0">
+          <div class="small text-body-secondary text-truncate">{{ titulo }}</div>
+          <div class="fs-4 fw-semibold lh-sm" data-indicador="{{ titulo }}">{{ valor }}</div>
+          {% if titulo == 'Ventas del día' %}<div class="small text-body-secondary">{{ i.get('facturas_hoy', 0) }} factura(s)</div>{% endif %}
+        </div>
+      </div>
+      {% if enlace %}<a href="{{ enlace }}" class="stretched-link" aria-label="Ver {{ titulo }}"></a>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-8">
+    <div class="card h-100">
+      <div class="card-header bg-transparent fw-semibold">Ventas de los últimos 7 días</div>
+      <div class="card-body"><div class="grafico"><canvas id="grafico-ventas" aria-label="Ventas de los últimos 7 días" role="img"></canvas></div></div>
+    </div>
+  </div>
+  <div class="col-xl-4">
+    <div class="card h-100">
+      <div class="card-header bg-transparent fw-semibold">Productos con stock bajo</div>
+      <ul class="list-group list-group-flush">
+        {% for p in stock_bajo %}
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          <span class="text-truncate me-2"><code>{{ p.codigo }}</code> {{ p.nombre }}</span>
+          <span class="badge text-bg-warning" title="Stock / mínimo">{{ p.stock }} / {{ p.stock_minimo }}</span>
+        </li>
+        {% else %}
+        <li class="list-group-item text-body-secondary">Todos los productos están sobre su stock mínimo.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header bg-transparent fw-semibold">Últimas facturas</div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead><tr><th>Número</th><th>Fecha</th><th>Cliente</th><th class="text-end">Total</th><th>Estado</th></tr></thead>
+          <tbody>
+          {% for f in ultimas_facturas %}
+          <tr>
+            <td>{% if yo.puede('ventas') %}<a href="/ventas/facturas/{{ f.id }}">{{ f.numero }}</a>{% else %}{{ f.numero }}{% endif %}</td>
+            <td>{{ f.fecha_emision|fecha }}</td><td>{{ f.cliente }}</td>
+            <td class="text-end">{{ f.total|dinero }}</td><td>{{ m.estado(f.estado) }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="text-center text-body-secondary py-3">Aún no hay facturas.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+<script id="datos-grafico" type="application/json">{{ grafico|tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script src="/static/vendor/chartjs/chart.umd.min.js"></script>
+<script nonce="{{ csp_nonce(request) }}">
+  (function () {
+    const datos = JSON.parse(document.getElementById('datos-grafico').textContent);
+    const lienzo = document.getElementById('grafico-ventas');
+    if (!window.Chart || !lienzo) return;
+    new Chart(lienzo, {
+      type: 'bar',
+      data: {
+        labels: datos.etiquetas,
+        datasets: [{ label: 'Ventas ($)', data: datos.totales, backgroundColor: 'rgba(37, 99, 235, 0.75)',
+                     borderRadius: 6, maxBarThickness: 48 }]
+      },
+      options: {
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: (c) => ` $ ${c.parsed.y.toFixed(2)} · ${datos.facturas[c.dataIndex]} factura(s)` } }
+        },
+        scales: { y: { beginAtZero: true, ticks: { callback: (v) => '$ ' + v } } }
+      }
+    });
+  })();
+</script>
+{% endblock %}

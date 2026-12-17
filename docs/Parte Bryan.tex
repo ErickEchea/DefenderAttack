@@ -1,0 +1,324 @@
+\documentclass[sigconf,nonacm]{acmart}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish,es-noshorthands]{babel}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage{xurl}
+\usepackage{listings}
+
+\setcopyright{none}
+\settopmatter{printacmref=false,printccs=false}
+\renewcommand{\refname}{}
+\newcommand{\enfoque}[1]{#1}
+
+% Ajustes para evitar desbordamiento en columnas estrechas
+\emergencystretch=3em
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.4em}
+
+\lstset{
+  basicstyle=\ttfamily\tiny,
+  breaklines=true,
+  breakatwhitespace=true,
+  frame=single,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  xleftmargin=0.1cm,
+  xrightmargin=0.1cm,
+  aboveskip=4pt,
+  belowskip=4pt,
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+           {ñ}{{\~n}}1 {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1
+           {Ó}{{\'O}}1 {Ú}{{\'U}}1 {Ñ}{{\~N}}1 {ü}{{\"u}}1
+}
+
+\begin{document}
+
+\title {}
+
+\maketitle
+
+\section{Síntesis de los controles implementados}
+
+\subsection{Relación entre la norma y las medidas técnicas}
+
+Los controles seleccionados se aplicaron mediante diferentes cambios en la configuración y en el código de TiendaSys. Algunas medidas se enfocan en restringir el origen de las conexiones; otras buscan proteger la comunicación, limitar las funciones expuestas y validar la información recibida por la aplicación.
+
+La Tabla~\ref{tab:controles} resume la relación entre cada control de la norma, las medidas implementadas y los resultados observados durante las pruebas.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\caption{Resumen de controles ISO/IEC 27002:2022 aplicados en TiendaSys.}
+\label{tab:controles}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.0cm} >{\raggedright\arraybackslash}p{1.9cm} >{\raggedright\arraybackslash}p{2.7cm}@{}}
+\toprule
+\textbf{Control} & \textbf{Medida} & \textbf{Resultado} \\
+\midrule
+8.20 & CORS e IP permitidas. & Se rechazan orígenes e IP no autorizados. \\
+8.22 & Separación de rutas administrativas. & Acceso restringido a direcciones configuradas. \\
+8.24 & HTTPS, HSTS y cookies seguras. & Se protege la comunicación y las cookies. \\
+8.26 & Requisitos de seguridad documentados. & Se verifican los requisitos mediante pruebas. \\
+8.27 & Reducción de endpoints y funciones. & Se limita la información y operaciones expuestas. \\
+8.28 & Validación estricta y anti-CSRF. & Se rechazan datos y solicitudes no válidas. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Seguridad de redes y control de conexiones (8.20)}
+
+El control 8.20 se trabajó restringiendo qué conexiones pueden comunicarse con la API. En la versión inicial no existía una política CORS definida, por lo que se incorporó una lista de orígenes confiables. Esta configuración se encuentra en \texttt{app/main.py:134--141} y utiliza los valores establecidos en \texttt{CSRF\_ORIGENES\_CONFIABLES}, dentro de \texttt{app/config.py:45--49}.
+
+La política permite únicamente los orígenes registrados, limita los métodos HTTP aceptados y define las cabeceras que pueden utilizarse. También se configuró \texttt{allow\_credentials=False}, evitando que se compartan credenciales entre orígenes.
+
+Como segunda medida del mismo control se incorporó una lista de direcciones IP autorizadas para las rutas administrativas. La lógica se encuentra en \texttt{app/core/lista\_ip.py:18--79} y se aplica desde \texttt{app/main.py:90--103}. Una parte importante de esta implementación es que se toma la IP real de la conexión y no se confía directamente en la cabecera \texttt{X-Forwarded-For}, ya que un valor enviado por el cliente podría ser manipulado.
+
+\textbf{Pruebas y resultados.}
+Para comprobar la política CORS se envió una solicitud \texttt{OPTIONS /api/} utilizando el origen \texttt{http://attacker.example}. En la versión original se obtuvo una respuesta 405 y no existía una política CORS configurada; por ello, el resultado se consideró como un caso que debía revisarse. Después del cambio, el servidor rechazó el origen no permitido con una respuesta 400 y el mensaje \emph{Disallowed CORS origin}.
+
+En cuanto a la restricción por IP, se ejecutó el script \texttt{scripts/probar\_csrf\_lista\_ip.py}. Las 27 comprobaciones finalizaron correctamente. La dirección de prueba 203.0.113.50 recibió un código 403 con el mensaje \texttt{IP\_NO\_AUTORIZADA}, incluso cuando intentó enviar la cabecera \texttt{X-Forwarded-For: 127.0.0.1}.
+
+\textbf{Configuración CORS incorporada.}
+\begin{lstlisting}[language=Python]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=list(
+      config.csrf_origenes_confiables),
+    allow_credentials=False,
+    allow_methods=["GET", "POST",
+                   "PUT", "DELETE"],
+    allow_headers=["Content-Type",
+                   "Authorization",
+                   "X-CSRF-Token"],
+)
+\end{lstlisting}
+
+\textbf{Validación de direcciones IP.}
+\begin{lstlisting}[language=Python]
+def verificar_ip_administrativa(
+    request: Request) -> None:
+    if not es_ruta_administrativa(
+        request.url.path):
+        return
+    ip_real = obtener_ip_real(request)
+    if not ip_en_lista_blanca(ip_real):
+        raise IpNoAutorizada(ip_real)
+\end{lstlisting}
+
+\textbf{Limitaciones.}
+La lista de IP protege únicamente los módulos administrativos. Las funciones de catálogo, inventario, compras y ventas continúan accesibles desde cualquier dirección. Además, la API todavía no exige autenticación obligatoria en todas sus rutas, por lo que la protección conseguida no cubre todos los puntos de acceso.
+
+\subsection{Segregación de redes y separación de funciones (8.22)}
+
+El control 8.22 se aplicó mediante una separación lógica entre las rutas administrativas y el resto de las funciones del sistema. La segregación permite mantener separados los servicios y recursos que no necesitan compartir el mismo nivel de acceso.
+
+Las rutas protegidas incluyen \texttt{/seguridad}, \texttt{/auditoria}, \texttt{/api/seguridad/usuarios}, \texttt{/api/seguridad/roles} y \texttt{/api/auditoria}. Para acceder a ellas, la dirección debe encontrarse dentro de los valores definidos en \texttt{ADMIN\_IPS\_PERMITIDAS}. De manera predeterminada, se permiten las direcciones locales \texttt{127.0.0.1} y \texttt{::1}. Esta configuración se encuentra en \texttt{app/core/lista\_ip.py:18--24, 51--79}.
+
+La ventaja de esta medida es que el sistema no necesita conocer de antemano todas las direcciones que podrían intentar acceder sin autorización. En su lugar, permite únicamente las direcciones que se han registrado como confiables dentro del perímetro administrativo.
+
+\textbf{Pruebas y resultados.}
+En la versión inicial no existía este filtro, por lo que las rutas administrativas no tenían una restricción por dirección IP. Después de incorporar el control, la dirección 203.0.113.50 recibió una respuesta 403 al intentar ingresar a estas rutas. Por otro lado, las direcciones locales \texttt{127.0.0.1} y \texttt{::1} conservaron el acceso permitido. Las rutas que no pertenecen al área administrativa continuaron funcionando.
+
+\textbf{Limitaciones.}
+La separación implementada se realiza desde la aplicación. Por lo tanto, no equivale a una segmentación física de red mediante VLAN, subredes independientes o reglas de firewall. Además, su alcance se limita a los módulos administrativos y no representa una separación completa de todos los componentes del sistema.
+
+\subsection{Uso de criptografía y protección de comunicaciones (8.24)}
+
+El control 8.24 busca proteger la información tanto durante su transmisión como cuando se encuentra almacenada. En TiendaSys se reforzó principalmente la protección de las comunicaciones mediante HTTPS y la configuración de las cookies de sesión.
+
+El servicio utiliza un certificado local generado mediante el script \texttt{scripts/generar\_certificado.py}. Cuando una solicitud llega por HTTPS, la respuesta incorpora la cabecera \texttt{Strict-Transport-Security} con una duración de 31\,536\,000 segundos, equivalente a un año, y la opción \texttt{includeSubDomains}. Esta configuración se encuentra en \texttt{app/main.py:118--120}.
+
+También se configuraron las cookies \texttt{tiendasys\_sesion} y \texttt{tiendasys\_csrf} para utilizar el atributo \texttt{Secure}. Esto permite que el navegador las envíe únicamente mediante conexiones seguras. La configuración se relaciona con \texttt{app/main.py:131}, \texttt{app/config.py:39--41} y \texttt{app/core/csrf.py:126--136}.
+
+Como medidas adicionales, las respuestas incluyen las cabeceras \texttt{X-Content-Type-Options: nosniff} y \texttt{Referrer-Policy: strict-origin-when-cross-origin}. Estas dos cabeceras ya estaban presentes en el proyecto base. Asimismo, el sistema ya contaba con cifrado AES-256-GCM para el correo electrónico, teléfono y dirección de clientes y proveedores, además del uso de bcrypt para almacenar contraseñas.
+
+\textbf{Pruebas y resultados.}
+En la primera fase se identificó que faltaban las cabeceras HSTS, \texttt{nosniff} y \texttt{Referrer-Policy}. En la tercera fase se realizó una solicitud a \texttt{/login} mediante HTTPS y se comprobó que la respuesta incluía las cabeceras esperadas y las cookies con el atributo \texttt{Secure}. Al repetir la solicitud mediante HTTP sin cifrado, la conexión fue rechazada y la herramienta \texttt{curl} terminó con el error 52.
+
+\textbf{Configuración anterior.}
+\begin{lstlisting}[language=Python]
+app.add_middleware(
+    SessionMiddleware, ...,
+    same_site="lax",
+    https_only=False
+)
+\end{lstlisting}
+
+\textbf{Configuración incorporada.}
+\begin{lstlisting}[language=Python]
+if request.url.scheme == "https":
+    respuesta.headers[
+      "Strict-Transport-Security"] = (
+        "max-age=31536000; "
+        "includeSubDomains"
+    )
+
+https_only=config.usar_https
+\end{lstlisting}
+
+\textbf{Limitaciones.}
+El certificado utilizado es autofirmado, por lo que el navegador puede mostrar una advertencia y no considerarlo confiable. Para un entorno de producción se necesita un certificado emitido por una autoridad reconocida. Además, si el sistema funciona detrás de un proxy que termina la conexión TLS, se debe configurar correctamente la información del esquema original. Para este escenario se contempla ejecutar Uvicorn con la opción \texttt{--proxy-headers}.
+
+\section{Análisis de los requisitos y la arquitectura segura}
+
+\subsection{Requisitos de seguridad de las aplicaciones (8.26)}
+
+El control 8.26 se relaciona con la definición temprana de los requisitos de seguridad. No es suficiente agregar medidas de protección al final del desarrollo, porque estas deben responder a necesidades concretas y poder comprobarse durante el funcionamiento del sistema.
+
+En TiendaSys, los requisitos de seguridad se encuentran documentados en el archivo \texttt{REQUISITOS\_SEGURIDAD.md}, donde se registran los requisitos RS-01 a RS-31 y se indica qué partes del código participan en su cumplimiento. Esta documentación permite relacionar las necesidades de seguridad con las medidas que se incorporaron en el proyecto.
+
+Entre los controles técnicos relacionados se encuentran la política CORS con una lista de orígenes permitidos, la utilización de HTTPS con HSTS y cookies \texttt{Secure}, y las cabeceras \texttt{nosniff} y \texttt{Referrer-Policy}. Sus implementaciones se ubican en \texttt{app/main.py:134--141}, \texttt{app/main.py:118--120, 131} y \texttt{app/main.py:61--69, 117}, respectivamente.
+
+\textbf{Pruebas y resultados.}
+Los requisitos se contrastaron mediante pruebas de seguridad que registraron el comportamiento de la versión original y de la versión modificada. De las nueve pruebas automáticas incluidas en \texttt{pentest/ataques.py}, siete identificaron condiciones vulnerables en la rama inicial. En la versión final, ninguna de las nueve pruebas reprodujo la vulnerabilidad prevista. Los resultados de la ejecución se encuentran en \texttt{pentest/evidencias/}.
+
+\textbf{Limitaciones.}
+No todas las pruebas mostraron una condición vulnerable antes de aplicar los cambios. En CORS, el resultado inicial se clasificó como ``revisar'', mientras que la validación de tipos de datos ya estaba cubierta por Pydantic desde la versión original. También queda pendiente incorporar al repositorio el informe de OWASP ZAP, ya que no se encuentra versionado junto con las demás evidencias.
+
+\subsection{Arquitectura de sistemas seguros y principios de ingeniería (8.27)}
+
+El control 8.27 busca reducir los puntos que podrían ser aprovechados para afectar el funcionamiento de una aplicación o acceder a información que no corresponde. Para conseguirlo, se deben evitar funciones innecesarias, limitar la información que se muestra y establecer reglas claras sobre las operaciones que puede realizar cada componente.
+
+En TiendaSys se aplicó el principio de funcionalidad mínima. Por ejemplo, los usuarios no se eliminan físicamente mediante una operación \texttt{DELETE}; en su lugar, deben desactivarse. Esta decisión permite conservar la trazabilidad de las acciones y los registros relacionados. El comportamiento se encuentra en \texttt{app/core/crud.py:130, 169--175} y \texttt{app/modulos/seguridad/rutas.py:19--21}.
+
+También se retiró el endpoint \texttt{/api/auditoria/errores/\{id\}/traza}, que exponía información detallada de los errores. De igual manera, la ruta \texttt{/api/salud} dejó de mostrar la versión específica de PostgreSQL y ahora informa únicamente el estado del servicio. La documentación Swagger y la cabecera de pruebas \texttt{X-Usuario} quedaron desactivadas por defecto. Estas modificaciones se encuentran en \texttt{app/main.py:33--35, 155--159} y \texttt{app/config.py:36--38, 42--44}.
+
+A estas medidas se suma el criterio de denegar por defecto: tanto la lista de direcciones IP como la política CORS permiten únicamente los valores que han sido autorizados expresamente.
+
+\textbf{Pruebas y resultados.}
+En la versión inicial, la ruta de eliminación de usuarios existía y una solicitud a \texttt{DELETE /api/seguridad/usuarios/999999} devolvía 404 porque el registro solicitado no estaba disponible. La ruta de trazas de auditoría respondía 200 y mostraba información del error. Además, \texttt{/api/salud} revelaba la versión del motor de base de datos y \texttt{/docs} permanecía accesible.
+
+Después de los cambios, la operación \texttt{DELETE} respondió 405, la ruta de trazas devolvió 404, el endpoint de salud informó solamente el estado y la documentación Swagger dejó de estar disponible mediante \texttt{/docs}, que respondió 404.
+
+\textbf{Fragmentos de la versión inicial.}
+\begin{lstlisting}[language=Python]
+# Antes: todos los recursos
+# exponian DELETE
+@router.delete(
+    f"{ruta}/{{id}}",
+    response_model=Mensaje,
+    summary=f"Eliminar {r.entidad}"
+)
+
+# Antes: se consultaba la
+# version de PostgreSQL
+version = conexion.execute(
+    text("SELECT version()")
+).scalar()
+
+# Antes: X-Usuario estaba
+# habilitado por defecto
+permitir_x_usuario = os.getenv(
+    "PERMITIR_X_USUARIO", "true"
+)
+\end{lstlisting}
+
+\textbf{Fragmentos de la versión modificada.}
+\begin{lstlisting}[language=Python]
+# DELETE se registra solo
+# si el recurso lo permite
+if permitir_eliminar:
+    @router.delete(
+        f"{ruta}/{{id}}",
+        response_model=Mensaje,
+        summary=f"Eliminar {r.entidad}"
+    )
+    def eliminar_endpoint(...):
+        ...
+
+# La ruta de salud solo
+# comprueba el estado
+conexion.execute(text("SELECT 1"))
+return {"estado": "ok"}
+
+# X-Usuario queda desactivado
+# por defecto
+permitir_x_usuario = os.getenv(
+    "PERMITIR_X_USUARIO", "false"
+)
+\end{lstlisting}
+
+\textbf{Limitaciones.}
+Aunque se redujo la información expuesta y se limitaron algunas operaciones, la API todavía no exige autenticación obligatoria en todas sus rutas. Cuando una solicitud llega sin token, puede procesarse bajo el usuario \texttt{anonimo}, según la lógica de \texttt{app/core/auditoria.py:92--139}. Durante una prueba en vivo fue posible crear un rol sin presentar un token. Esta situación representa una limitación importante que debe abordarse mediante controles de gestión de identidades y autenticación.
+
+\subsection{Codificación segura (8.28)}
+
+El control 8.28 consiste en aplicar criterios de protección durante la escritura y revisión del código, en lugar de esperar a que aparezcan problemas cuando el sistema ya está terminado. En este control se trabajaron principalmente la validación de entradas, la protección contra solicitudes falsificadas y el tratamiento de los datos de búsqueda.
+
+La primera medida es la validación estricta de los datos recibidos. Los esquemas de entrada heredan de \texttt{EsquemaEntrada}, definida en \texttt{app/core/esquemas.py:14--16}, cuya configuración utiliza \texttt{extra="forbid"}. Esto significa que si una solicitud incluye campos que no forman parte del esquema definido, el sistema los rechaza. Por ejemplo, un usuario no puede agregar por su cuenta un campo como \texttt{"rol":"admin"} para intentar modificar sus permisos.
+
+La segunda medida es la protección contra ataques de falsificación de solicitudes entre sitios (CSRF). El mecanismo compara los valores de \texttt{Origin} y \texttt{Referer} con los orígenes permitidos, rechaza solicitudes identificadas como \texttt{cross-site} mediante \texttt{Sec-Fetch-Site} y solicita un token aleatorio. La comparación del token se realiza en tiempo constante. Esta lógica se encuentra en \texttt{app/core/csrf.py:46--64, 93--123} y \texttt{app/web/sesion.py:88--97}.
+
+La tercera medida consiste en enviar los términos de búsqueda sensibles en el cuerpo de una solicitud \texttt{POST}, en lugar de colocarlos directamente en la dirección URL. En la interfaz web también se utiliza el patrón Post/Redirect/Get, implementado en \texttt{app/web/routers/inventario.py:64--72}.
+
+\textbf{Pruebas y resultados.}
+En la prueba de asignación masiva, la versión inicial respondía 201 e ignoraba los campos adicionales; después del cambio, la solicitud fue rechazada con el código 422 y el detalle \texttt{extra\_forbidden}. Para los tipos de datos incorrectos, como enviar un arreglo en lugar de un texto, la respuesta fue 422 tanto antes como después, debido a que Pydantic ya realizaba esa validación.
+
+En la prueba CSRF se envió un \texttt{POST} a \texttt{/api/seguridad/roles} desde el origen \texttt{attacker.example}. La versión inicial permitió crear el rol y respondió 201. En la versión modificada, la solicitud fue bloqueada con el código 403 y el mensaje \texttt{CSRF\_INVALIDO}. Finalmente, las búsquedas dejaron de enviar el término mediante el parámetro \texttt{?buscar=} y pasaron a utilizar el cuerpo de una solicitud \texttt{POST}.
+
+\textbf{Fragmentos de la versión inicial.}
+\begin{lstlisting}[language=Python]
+# Antes: el esquema heredaba
+# directamente de BaseModel
+class UsuarioCrear(BaseModel):
+    ...
+
+# Antes: el termino viajaba
+# en la URL
+buscar: str | None = Query(
+    None,
+    description="Texto a buscar"
+)
+\end{lstlisting}
+
+\textbf{Fragmentos de la versión modificada.}
+\begin{lstlisting}[language=Python]
+# Se rechazan los campos
+# no declarados
+class EsquemaEntrada(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid")
+
+# La busqueda se recibe
+# mediante POST
+@router.post(
+    f"{ruta}/buscar",
+    response_model=
+        list[esquema_salida],
+    ...
+)
+def buscar_endpoint(
+    filtros: BusquedaEntrada,
+    ...):
+    return listar(
+        db, ctx, r,
+        buscar=filtros.buscar,
+        ...
+    )[0]
+\end{lstlisting}
+
+\textbf{Limitaciones.}
+Los filtros utilizados en auditoría todavía se envían mediante la URL. El riesgo se considera bajo porque no contienen datos de clientes, pero conviene revisar su tratamiento. También está pendiente incorporar un límite de intentos para el inicio de sesión. Por último, las pruebas automáticas deben ejecutarse con \texttt{USAR\_HTTPS=false} para evitar que el atributo \texttt{Secure} de las cookies interfiera con el entorno de pruebas.
+
+\section{Análisis crítico de la implementación}
+
+Al revisar los seis controles en orden (8.20, 8.22, 8.24, 8.26, 8.27 y 8.28) se observa que las medidas incorporadas actúan sobre diferentes partes de TiendaSys. Algunas limitan quién puede comunicarse con la API; otras protegen la conexión, reducen la información expuesta o validan los datos que recibe la aplicación. En conjunto, estos cambios representan una mejora en la seguridad del sistema y permiten comprobar mediante pruebas qué comportamiento se modificó entre la versión inicial y la versión final.
+
+Sin embargo, los resultados también muestran que una medida por sí sola no resuelve todos los problemas. Restringir el acceso administrativo por IP no reemplaza la autenticación de los usuarios. De la misma manera, utilizar HTTPS protege la comunicación, pero no corrige permisos incorrectos ni evita que una ruta entregue información innecesaria. Por esta razón, los controles deben entenderse como medidas que se complementan entre sí.
+
+Otro punto importante es que las pruebas no deben limitarse a comprobar que el sistema responde correctamente. También deben verificar que las solicitudes no autorizadas sean rechazadas y que los mensajes de error no revelen información que pueda facilitar un ataque. En este trabajo, las respuestas 403, 404, 405 y 422 permiten observar cómo reacciona la aplicación ante diferentes situaciones después de incorporar las medidas.
+
+Finalmente, las limitaciones identificadas deben mantenerse registradas para orientar el trabajo posterior. Entre las más relevantes se encuentran la falta de autenticación obligatoria en toda la API, la cobertura parcial de la lista de IP, el uso de un certificado autofirmado y la ausencia de un límite de intentos de inicio de sesión. Reconocer estos puntos permite presentar los resultados de manera realista y evita afirmar que el sistema está completamente protegido.
+
+La aplicación de los controles seleccionados de ISO/IEC 27002:2022 permitió fortalecer distintos aspectos de TiendaSys. Se incorporaron restricciones para los orígenes y las direcciones IP, se reforzó el uso de conexiones HTTPS, se redujo la exposición de endpoints e información técnica y se mejoró la validación de las solicitudes recibidas por la aplicación.
+
+Las pruebas realizadas muestran cambios concretos entre la versión inicial y la final. Algunas solicitudes que antes podían ejecutarse ahora son rechazadas, mientras que ciertas rutas dejaron de mostrar información interna. También se comprobó que los controles de validación y protección CSRF responden ante entradas o solicitudes que no cumplen las condiciones establecidas.
+
+A pesar de estos avances, todavía existen aspectos que deben mejorarse. La autenticación obligatoria, la protección de las rutas que permanecen accesibles desde cualquier IP, la configuración de certificados confiables y el control de intentos de inicio de sesión son tareas que no deben dejarse de lado. En consecuencia, el trabajo representa una mejora verificable de la seguridad del sistema, pero no una garantía de que todas las vulnerabilidades hayan sido eliminadas.
+
+\end{document}

@@ -1,0 +1,19 @@
+# API y base de datos
+fastapi==0.141.1
+uvicorn[standard]==0.54.0
+SQLAlchemy==2.1.1
+psycopg==3.3.6
+psycopg-binary==3.3.6
+pydantic==2.13.5
+email-validator==2.3.0
+python-dotenv==1.2.3
+bcrypt==5.0.0
+cryptography==50.0.2
+
+# Aplicación web (plantillas, formularios y cookie de sesión firmada)
+Jinja2==3.1.6
+python-multipart==0.0.32
+itsdangerous==2.2.0
+
+# Scripts de prueba (cliente HTTP / TestClient)
+httpx==0.28.1

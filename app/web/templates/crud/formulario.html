@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block titulo %}{{ p.titulo }}{% endblock %}
+{% block contenido %}
+{% set editando = objeto_id is not none %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{{ p.ruta }}">{{ p.titulo }}</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ ('Editar #' ~ objeto_id) if editando else p.nuevo_texto|capitalize }}</li>
+  </ol>
+</nav>
+<h1 class="h4 mb-3"><i class="bi {{ p.icono }} me-2"></i>
+  {% if editando %}{{ 'Editar' if puede_editar else 'Ver' }} {{ p.singular }} #{{ objeto_id }}{% else %}{{ p.nuevo_texto|capitalize }}{% endif %}
+</h1>
+
+<div class="card">
+  <div class="card-body">
+    <form method="post" action="{{ p.ruta }}/{{ (objeto_id ~ '/editar') if editando else 'nuevo' }}" class="needs-validation" novalidate>
+      {{ m.csrf() }}
+      <div class="row g-3">
+        {% for c in p.campos %}
+          {{ m.campo(c, valores.get(c.nombre), opciones.get(c.nombre, []), (editando and c.solo_crear) or not puede_editar) }}
+        {% endfor %}
+      </div>
+      <div class="d-flex gap-2 mt-4">
+        {% if puede_editar %}
+        <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg me-1"></i> Guardar</button>
+        {% endif %}
+        <a href="{{ p.ruta }}" class="btn btn-outline-secondary">{{ 'Cancelar' if puede_editar else 'Volver' }}</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

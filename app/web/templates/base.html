@@ -1,0 +1,104 @@
+{% import "_macros.html" as m with context %}
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token(request) }}">
+  <title>{% block titulo %}Inicio{% endblock %} · TiendaSys</title>
+  <link rel="stylesheet" href="/static/vendor/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="/static/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+{% set menu = [
+  ('Principal', None, [('Dashboard', '/', 'bi-speedometer2')]),
+  ('Ventas', 'ventas', [('Nueva factura', '/ventas/facturas/nueva', 'bi-receipt-cutoff'),
+                        ('Facturas', '/ventas/facturas', 'bi-receipt'),
+                        ('Clientes', '/ventas/clientes', 'bi-people')]),
+  ('Catálogo', 'catalogo', [('Productos', '/catalogo/productos', 'bi-box-seam'),
+                            ('Categorías', '/catalogo/categorias', 'bi-tags'),
+                            ('Marcas', '/catalogo/marcas', 'bi-award')]),
+  ('Inventario', 'inventario', [('Stock por bodega', '/inventario/stock', 'bi-boxes'),
+                                ('Movimientos', '/inventario/movimientos', 'bi-arrow-left-right'),
+                                ('Ajuste de stock', '/inventario/ajuste', 'bi-sliders'),
+                                ('Bodegas', '/inventario/bodegas', 'bi-building')]),
+  ('Compras', 'compras', [('Órdenes de compra', '/compras/ordenes', 'bi-cart-check'),
+                          ('Nueva orden', '/compras/ordenes/nueva', 'bi-cart-plus'),
+                          ('Proveedores', '/compras/proveedores', 'bi-truck')]),
+  ('Seguridad', 'seguridad', [('Usuarios', '/seguridad/usuarios', 'bi-person-gear')]),
+  ('Auditoría', 'auditoria', [('Movimientos', '/auditoria/movimientos', 'bi-journal-check'),
+                              ('Errores', '/auditoria/errores', 'bi-bug')]),
+] %}
+{% set ns = namespace(activo='') %}
+{% for g_titulo, g_area, items in menu %}{% for i_texto, href, i_icono in items %}
+  {% if (href == '/' and ruta == '/') or (href != '/' and ruta.startswith(href) and href|length > ns.activo|length) %}{% set ns.activo = href %}{% endif %}
+{% endfor %}{% endfor %}
+
+{% if yo %}
+<div class="d-flex min-vh-100">
+  <aside class="sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="sidebar" aria-labelledby="sidebar-titulo">
+    <div class="offcanvas-header d-lg-none">
+      <span class="offcanvas-title fw-semibold" id="sidebar-titulo">TiendaSys</span>
+      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Cerrar"></button>
+    </div>
+    <div class="d-flex flex-column h-100 w-100">
+      <a href="/" class="marca d-none d-lg-flex align-items-center text-decoration-none">
+        <i class="bi bi-shop-window me-2"></i><span>TiendaSys</span>
+      </a>
+      <nav class="flex-grow-1 overflow-auto py-2">
+        {% for titulo, area, items in menu %}
+          {% if area is none or yo.puede(area) %}
+          <div class="menu-grupo">{{ titulo }}</div>
+          {% for texto, href, icono in items %}
+          <a href="{{ href }}" class="menu-item {{ 'activo' if href == ns.activo }}"><i class="bi {{ icono }}"></i>{{ texto }}</a>
+          {% endfor %}
+          {% endif %}
+        {% endfor %}
+      </nav>
+      <div class="sidebar-pie small">Base de datos fragmentada en esquemas</div>
+    </div>
+  </aside>
+
+  <div class="flex-grow-1 d-flex flex-column min-w-0">
+    <header class="topbar d-flex align-items-center gap-2 px-3">
+      <button class="btn btn-sm btn-outline-secondary d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Menú">
+        <i class="bi bi-list"></i>
+      </button>
+      <span class="fw-semibold d-lg-none">TiendaSys</span>
+      <div class="ms-auto d-flex align-items-center gap-3">
+        <div class="text-end lh-sm d-none d-sm-block">
+          <div class="fw-semibold" id="usuario-conectado">{{ yo.nombre_completo }}</div>
+          <small class="text-body-secondary">{{ yo.nombre_usuario }} · {{ yo.roles|join(', ') or 'sin rol' }}</small>
+        </div>
+        <form method="post" action="/logout" class="m-0">
+          {{ m.csrf() }}
+          <button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-box-arrow-right"></i> Salir</button>
+        </form>
+      </div>
+    </header>
+    <main class="p-3 p-md-4 flex-grow-1">
+{% else %}
+    <main class="container py-4">
+{% endif %}
+
+      {% for tipo, mensaje in flashes(request) %}
+      <div class="alert alert-{{ tipo }} alert-dismissible fade show" role="alert">
+        <i class="bi {{ {'success': 'bi-check-circle', 'danger': 'bi-exclamation-triangle', 'warning': 'bi-exclamation-circle'}.get(tipo, 'bi-info-circle') }} me-1"></i>
+        {{ mensaje }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+      </div>
+      {% endfor %}
+
+      {% block contenido %}{% endblock %}
+    </main>
+{% if yo %}
+  </div>
+</div>
+{% endif %}
+
+<script src="/static/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+<script src="/static/js/app.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

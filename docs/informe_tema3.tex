@@ -1,0 +1,155 @@
+%% =====================================================================
+%% docs/informe_tema3.tex  -  Informe consolidado del Tema 3
+%% Arquitectura de servicios web y control del tráfico (API) · TiendaSys
+%% Plantilla: ACM acmart [sigconf] (Template_ovearleafe_2026_2s)
+%%
+%% Consolidación: Marlon (rama marlon/stride).
+%% Cada sección vive en su propio archivo de docs/ y se incluye abajo.
+%% Si un archivo todavía no existe, el PDF compila igual y muestra «Pendiente».
+%%
+%% Overleaf: subir este archivo, referencias.bib, los .tex de cada integrante,
+%% stride_dfd.pdf y acmart.cls (de la plantilla). Compilador: pdfLaTeX.
+%% =====================================================================
+\PassOptionsToPackage{es-noshorthands,es-tabla}{babel}
+\documentclass[sigconf,nonacm,language=spanish]{acmart}
+
+%% --- Paquetes de las secciones ----------------------------------------
+\usepackage{colortbl}
+\usepackage{array}
+\usepackage{tabularx}
+%% C: columna centrada de ancho fijo; L: columna X alineada a la izquierda.\n%% Se definen aquí (preámbulo) porque
+%% babel-spanish puede activar ">" dentro del documento.
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+%% nonacm: sin conferencia, licencia ni referencia ACM (trabajo de curso)
+
+%% Se asegura «Tabla» (no «Cuadro») aunque babel ignore es-tabla
+\addto\captionsspanish{\renewcommand{\tablename}{Tabla}}
+
+%% Incluye la sección de un integrante, o un aviso si aún no la subió
+\newcommand{\seccion}[2]{%
+  \InputIfFileExists{#1}{}{%
+    \par\noindent\fbox{\parbox{0.95\linewidth}{\small\textbf{Pendiente:} \texttt{docs/\detokenize{#1}.tex} (#2).}}\par}}
+
+\begin{document}
+
+%% --- Título y autores ---------------------------------------------------
+\title{Arquitectura de servicios web y control del tráfico en la API de TiendaSys}
+\subtitle{Tema 3 · Seguridad de la información}
+
+%% REVISAR: nombres completos y correos institucionales de los 10 integrantes
+\author{Integrante 1 (Marlon)}
+\author{Integrante 2 (Bryan)}
+\author{Integrante 3 (Walter)}
+\author{Integrante 4 (Daniel)}
+\author{Integrante 5 (Edgar)}
+\author{Integrante 6 (Johao)}
+\author{Integrante 7 (Eymer)}
+\author{Integrante 8 (Erick)}
+\author{Integrante 9 (Anthony)}
+\author{Integrante 10 (Marco)}
+\affiliation{%
+  \institution{Escuela Superior Politécnica de Chimborazo}
+  \department{Facultad de Informática y Electrónica}
+  \city{Riobamba}
+  \country{Ecuador}}
+
+\renewcommand{\shortauthors}{Grupo Tema 3}
+
+%% REDACTAR (150-200 palabras): problema, qué se hizo (STRIDE, 7 controles,
+%% pruebas antes/después), resultado (7 de 9 → 0 de 9) y riesgo que queda.
+\begin{abstract}
+Pendiente de redacción.
+\end{abstract}
+
+\keywords{seguridad de API, STRIDE, CORS, CSRF, HSTS, ISO/IEC 27002, NIST SP 800-53}
+
+\maketitle
+
+%% =====================================================================
+\section{Introducción}
+\label{sec:introduccion}
+%% REDACTAR: contexto (API REST de una tienda), objetivo del tema,
+%% alcance (7 controles mínimos), fuera de alcance (autenticación, Tema 1)
+%% y organización del documento.
+
+\section{Sistema evaluado}
+\label{sec:sistema}
+%% REDACTAR: qué es TiendaSys, tecnologías (FastAPI, PostgreSQL, Jinja2),
+%% arquitectura y superficie de ataque (136 endpoints, ver línea base).
+
+\section{Metodología}
+\label{sec:metodologia}
+%% REDACTAR: las tres fases (diagnóstico sobre la rama version-vulnerable,
+%% implementación de controles, verificación sobre main), herramientas
+%% (OWASP ZAP~\cite{zap}, pentest/ataques.py, curl) y entorno de laboratorio.
+
+%% --- Marlon: modelo STRIDE y matriz de riesgos ---------------------------
+\seccion{matriz_riesgos}{Marlon}
+
+%% --- Equipo de práctica: controles implementados --------------------------
+\section{Controles implementados}
+\label{sec:controles}
+%% REDACTAR (con las fichas del Drive, 07_Material_Informe): un párrafo por
+%% control C1-C7, qué hace y dónde está en el código. Responsables: equipo
+%% de práctica.
+
+%% --- Equipo de investigación: normativa -----------------------------------
+\section{Marco normativo}
+\label{sec:normativa}
+%% Cada archivo usa \subsection, no \section.
+\seccion{normativa_iso}{Bryan · ISO/IEC 27002:2022~\cite{iso27002}}
+\seccion{normativa_nist}{Walter · NIST SP 800-53 Rev. 5~\cite{nist80053r5}}
+\seccion{normativa_nci}{Daniel · NCI de la CGE~\cite{cge2023nci}}
+
+%% --- Edgar: trazabilidad ----------------------------------------------------
+\seccion{trazabilidad}{Edgar}
+
+%% --- Resultados ---------------------------------------------------------------
+\section{Resultados}
+\label{sec:resultados}
+%% REDACTAR (1-2 párrafos): lectura de la Tabla~\ref{tab:resultados-fases}
+%% y relación con la reducción de riesgo de la sección de matriz de riesgos.
+\seccion{resultados_fases}{Marlon}
+
+%% --- Marlon: cierre -----------------------------------------------------------
+\section{Conclusiones}
+\label{sec:conclusiones}
+%% REDACTAR (ver guion, sección 5).
+
+\section{Limitaciones}
+\label{sec:limitaciones}
+%% REDACTAR (ver guion, sección 6).
+
+\section*{Roles del equipo}
+%% Tabla fija (no flotante): en la última página acmart equilibra columnas
+%% y puede perder los flotantes de una columna que quedan pendientes.
+\noindent{\footnotesize
+\begin{tabularx}{\linewidth}{l L l}
+\toprule
+\textbf{Integrante} & \textbf{Rol} & \textbf{Rama} \\
+\midrule
+Marlon  & Coordinador / auditor (STRIDE, riesgos, informe) & marlon/stride \\
+Bryan   & Normativa ISO/IEC 27002 & bryan/normativa-iso \\
+Walter  & Normativa NIST SP 800-53 & walter/normativa-nist \\
+Daniel  & Normativa NCI (CGE) & daniel/normativa-nci \\
+Edgar   & Matriz de trazabilidad & edgar/trazabilidad \\
+%% REVISAR: roles y ramas del equipo de práctica
+Johao   & Práctica: revisión y merge & -- \\
+Eymer   & Práctica & -- \\
+Erick   & Práctica & -- \\
+Anthony & Práctica & -- \\
+Marco   & Pruebas de ataque (pentest) & -- \\
+\bottomrule
+\end{tabularx}}
+
+\section*{Recursos}
+%% REVISAR: enlaces reales
+Repositorio: \url{https://github.com/USUARIO/tienda-seguridad} \\
+Carpeta de recursos (videos, evidencias, fichas): \url{https://drive.google.com/ENLACE}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{referencias}
+
+\end{document}

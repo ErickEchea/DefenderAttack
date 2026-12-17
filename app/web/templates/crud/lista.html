@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block titulo %}{{ p.titulo }}{% endblock %}
+{% block contenido %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h4 mb-0"><i class="bi {{ p.icono }} me-2"></i>{{ p.titulo }}</h1>
+  {% if puede_editar %}
+  <a href="{{ p.ruta }}/nuevo" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>{{ p.nuevo_texto|capitalize }}</a>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <form class="row g-2 mb-3" method="post" action="{{ p.ruta }}" role="search">
+      {{ m.csrf() }}
+      <div class="col-sm-8 col-lg-5">
+        <div class="input-group">
+          <span class="input-group-text"><i class="bi bi-search"></i></span>
+          <input type="search" name="buscar" value="{{ buscar }}" class="form-control" placeholder="Buscar {{ p.titulo|lower }}…" aria-label="Buscar">
+        </div>
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-outline-secondary" type="submit">Buscar</button>
+        {% if buscar %}<button class="btn btn-link" type="submit" formaction="{{ p.ruta }}/limpiar">Limpiar</button>{% endif %}
+      </div>
+    </form>
+
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>#</th>
+            {% for c in p.columnas %}<th class="{{ 'text-end' if c.tipo in ('dinero', 'numero') }}">{{ c.titulo }}</th>{% endfor %}
+            <th class="text-end">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for fila in filas %}
+          <tr>
+            <td class="text-body-secondary">{{ fila.id }}</td>
+            {% for c in p.columnas %}{{ m.celda(c, c.valor(fila)) }}{% endfor %}
+            <td class="text-end text-nowrap">
+              <a class="btn btn-sm btn-outline-secondary" href="{{ p.ruta }}/{{ fila.id }}/editar"
+                 title="{{ 'Editar' if puede_editar else 'Ver' }}"><i class="bi {{ 'bi-pencil' if puede_editar else 'bi-eye' }}"></i></a>
+              {% if puede_editar %}
+              <form method="post" action="{{ p.ruta }}/{{ fila.id }}/eliminar" class="d-inline"
+                    data-confirmar="¿Eliminar {{ p.singular }} #{{ fila.id }}? Esta acción no se puede deshacer.">
+                {{ m.csrf() }}
+                <button class="btn btn-sm btn-outline-danger" type="submit" title="Eliminar"><i class="bi bi-trash"></i></button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="{{ p.columnas|length + 2 }}" class="text-center text-body-secondary py-4">No se encontraron registros.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {{ m.paginacion(pag) }}
+  </div>
+</div>
+{% endblock %}

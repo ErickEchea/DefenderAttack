@@ -1,0 +1,100 @@
+/* TiendaSys - estilos de la aplicación web (complementan Bootstrap 5) */
+:root {
+  --ts-sidebar: #111827;
+  --ts-sidebar-texto: #cbd5e1;
+  --ts-sidebar-activo: #1f2937;
+  --ts-acento: #3b82f6;
+  --ts-fondo: #f3f4f6;
+}
+
+body { background: var(--ts-fondo); }
+.min-w-0 { min-width: 0; }
+
+/* ---------- barra lateral ---------- */
+.sidebar {
+  /* !important: Bootstrap pone .offcanvas-lg con fondo transparente en pantallas grandes */
+  background: var(--ts-sidebar) !important;
+  color: var(--ts-sidebar-texto);
+  color-scheme: dark;   /* barra de desplazamiento oscura */
+  width: 250px;
+  flex-shrink: 0;
+}
+@media (min-width: 992px) {
+  .sidebar { position: sticky; top: 0; height: 100vh; }
+}
+@media (max-width: 991.98px) {
+  .sidebar.offcanvas-lg { --bs-offcanvas-width: 260px; --bs-offcanvas-bg: var(--ts-sidebar); }
+}
+.sidebar .marca {
+  color: #fff;
+  font-weight: 600;
+  font-size: 1.15rem;
+  padding: 1.1rem 1.25rem;
+  border-bottom: 1px solid rgba(255, 255, 255, .08);
+}
+.sidebar .marca i { color: var(--ts-acento); font-size: 1.35rem; }
+.menu-grupo {
+  font-size: .7rem;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: #94a3b8;
+  font-weight: 600;
+  padding: .9rem 1.25rem .3rem;
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  color: var(--ts-sidebar-texto);
+  text-decoration: none;
+  padding: .45rem 1.25rem;
+  font-size: .92rem;
+  border-left: 3px solid transparent;
+}
+.menu-item:hover { color: #fff; background: rgba(255, 255, 255, .07); }
+.menu-item.activo { color: #fff; background: var(--ts-sidebar-activo); border-left-color: var(--ts-acento); }
+.menu-item i { width: 1.1rem; text-align: center; }
+.sidebar-pie { color: #94a3b8; padding: .9rem 1.25rem; border-top: 1px solid rgba(255, 255, 255, .08); }
+
+/* ---------- barra superior y contenido ---------- */
+.topbar {
+  background: #fff;
+  border-bottom: 1px solid #e5e7eb;
+  min-height: 60px;
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+}
+.card { border-color: #e5e7eb; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); }
+.table > :not(caption) > * > * { padding-top: .55rem; padding-bottom: .55rem; }
+.table thead th { font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; color: #6b7280; font-weight: 600; white-space: nowrap; }
+
+/* ---------- dashboard ---------- */
+.tarjeta-indicador { position: relative; }
+.icono-indicador {
+  width: 46px; height: 46px; border-radius: .75rem;
+  display: flex; align-items: center; justify-content: center; font-size: 1.35rem; flex-shrink: 0;
+}
+.grafico { position: relative; height: 300px; }
+
+/* ---------- formularios con líneas ---------- */
+.tabla-lineas .col-producto { min-width: 260px; }
+.tabla-lineas .col-cantidad { width: 110px; }
+.tabla-lineas .col-monto { width: 130px; }
+
+/* ---------- auditoría ---------- */
+.tabla-auditoria td { font-size: .85rem; }
+.texto-recortado { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bloque-codigo {
+  background: #0f172a; color: #e2e8f0; border-radius: .5rem;
+  padding: .85rem 1rem; font-size: .78rem; max-height: 420px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+}
+
+/* ---------- login ---------- */
+.pantalla-login { background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); }
+.tarjeta-login { max-width: 420px; border: 0; border-radius: 1rem; }
+.logo-login {
+  width: 64px; height: 64px; border-radius: 1rem; margin: 0 auto;
+  display: flex; align-items: center; justify-content: center;
+  background: #eff6ff; color: #2563eb; font-size: 2rem;
+}

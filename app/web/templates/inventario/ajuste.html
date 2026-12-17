@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block titulo %}Ajuste de stock{% endblock %}
+{% block contenido %}
+<h1 class="h4 mb-3"><i class="bi bi-sliders me-2"></i>Ajuste de stock</h1>
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-body">
+        <form method="post" action="/inventario/ajuste" class="needs-validation" novalidate id="form-ajuste">
+          {{ m.csrf() }}
+          <div class="row g-3">
+            <div class="col-md-8">
+              <label class="form-label" for="producto_id">Producto <span class="text-danger">*</span></label>
+              <select class="form-select" id="producto_id" name="producto_id" required>
+                <option value="">— Seleccione —</option>
+                {% for p in productos %}
+                <option value="{{ p.id }}" {{ 'selected' if valores.get('producto_id')|string == p.id|string }}>{{ p.codigo }} - {{ p.nombre }}</option>
+                {% endfor %}
+              </select>
+              <div class="invalid-feedback">Seleccione un producto.</div>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="bodega_id">Bodega <span class="text-danger">*</span></label>
+              <select class="form-select" id="bodega_id" name="bodega_id" required>
+                {% for v, t in bodegas %}<option value="{{ v }}" {{ 'selected' if valores.get('bodega_id')|string == v|string }}>{{ t }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="col-md-5">
+              <label class="form-label d-block">Tipo de ajuste</label>
+              <div class="btn-group w-100" role="group" aria-label="Tipo de ajuste">
+                <input type="radio" class="btn-check" name="sentido" id="sumar" value="sumar" {{ 'checked' if valores.get('sentido') != 'restar' }}>
+                <label class="btn btn-outline-success" for="sumar"><i class="bi bi-plus-lg"></i> Aumentar</label>
+                <input type="radio" class="btn-check" name="sentido" id="restar" value="restar" {{ 'checked' if valores.get('sentido') == 'restar' }}>
+                <label class="btn btn-outline-danger" for="restar"><i class="bi bi-dash-lg"></i> Disminuir</label>
+              </div>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="cantidad">Cantidad <span class="text-danger">*</span></label>
+              <input class="form-control" type="number" id="cantidad" name="cantidad" min="1" step="1" required value="{{ valores.get('cantidad', '') }}">
+              <div class="invalid-feedback">Ingrese una cantidad entera mayor que 0.</div>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Stock actual</label>
+              <div class="form-control-plaintext fw-semibold" id="stock-actual">—</div>
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="observacion">Motivo <span class="text-danger">*</span></label>
+              <input class="form-control" id="observacion" name="observacion" required maxlength="255" value="{{ valores.get('observacion', '') }}" placeholder="Ej.: conteo físico, producto dañado, donación…">
+              <div class="invalid-feedback">Indique el motivo del ajuste.</div>
+            </div>
+          </div>
+          <div class="d-flex gap-2 mt-4">
+            <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg me-1"></i> Registrar ajuste</button>
+            <a href="/inventario/stock" class="btn btn-outline-secondary">Cancelar</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="alert alert-light border small mb-0">
+      <i class="bi bi-info-circle me-1"></i> El ajuste actualiza <code>inventario.stock</code>, registra el movimiento en
+      <code>inventario.movimientos_inventario</code> y la operación queda en <code>auditoria.log_movimientos</code>.
+      Si el stock quedara negativo, la operación se revierte y se registra en <code>auditoria.log_errores</code>.
+    </div>
+  </div>
+</div>
+<script id="datos-productos" type="application/json">{{ productos|tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script nonce="{{ csp_nonce(request) }}">
+  (function () {
+    const productos = JSON.parse(document.getElementById('datos-productos').textContent);
+    const prod = document.getElementById('producto_id'), bod = document.getElementById('bodega_id');
+    const salida = document.getElementById('stock-actual');
+    function actualizar() {
+      const p = productos.find((x) => String(x.id) === prod.value);
+      salida.textContent = p ? (p.stock[bod.value] ?? 0) + ' unidades' : '—';
+    }
+    prod.addEventListener('change', actualizar); bod.addEventListener('change', actualizar); actualizar();
+  })();
+</script>
+{% endblock %}

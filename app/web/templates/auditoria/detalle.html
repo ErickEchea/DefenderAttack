@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block titulo %}Auditoría · Detalle{% endblock %}
+{% block contenido %}
+{% set es_error = vista == 'errores' %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="/auditoria/{{ vista }}">Auditoría · {{ 'Errores' if es_error else 'Movimientos' }}</a></li>
+    <li class="breadcrumb-item active" aria-current="page">#{{ r.id }}</li>
+  </ol>
+</nav>
+<h1 class="h4 mb-3"><i class="bi {{ 'bi-bug' if es_error else 'bi-journal-check' }} me-2"></i>
+  {{ 'Error' if es_error else 'Movimiento' }} #{{ r.id }} {{ m.operacion(r.operacion) }}
+</h1>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header bg-transparent fw-semibold">Datos generales</div>
+      <div class="card-body">
+        <dl class="row small mb-0">
+          <dt class="col-5">Usuario</dt><dd class="col-7">{{ r.usuario }}{% if r.usuario_id %} (id {{ r.usuario_id }}){% endif %}</dd>
+          <dt class="col-5">Fecha y hora</dt><dd class="col-7">{{ r.fecha|fecha }} {{ r.hora }}</dd>
+          <dt class="col-5">IP de origen</dt><dd class="col-7">{{ r.ip_origen or '—' }}</dd>
+          <dt class="col-5">Módulo</dt><dd class="col-7">{{ r.modulo }}</dd>
+          <dt class="col-5">Tabla</dt><dd class="col-7">{{ r.tabla_afectada or '—' }}</dd>
+          <dt class="col-5">Registro</dt><dd class="col-7">{{ r.registro_id or '—' }}</dd>
+          <dt class="col-5">Endpoint</dt><dd class="col-7"><code>{{ r.metodo_http or '' }} {{ r.endpoint or '—' }}</code></dd>
+          <dt class="col-5">Resultado</dt><dd class="col-7">{{ r.resultado }}</dd>
+          {% if not es_error %}<dt class="col-5">Origen</dt><dd class="col-7">{{ r.origen }}</dd>{% endif %}
+          <dt class="col-5">Duración</dt><dd class="col-7">{{ r.duracion_ms if r.duracion_ms is not none else '—' }} ms</dd>
+          <dt class="col-5">Id de solicitud</dt><dd class="col-7 text-break"><code>{{ r.id_solicitud or '—' }}</code></dd>
+          <dt class="col-5">Navegador</dt><dd class="col-7 text-break">{{ r.user_agent or '—' }}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    {% if es_error %}
+    <div class="card mb-3 border-danger-subtle">
+      <div class="card-header bg-danger-subtle text-danger-emphasis fw-semibold">Error</div>
+      <div class="card-body small">
+        <p class="mb-2"><strong>Acción intentada:</strong> {{ r.accion_intentada }}</p>
+        <p class="mb-2"><strong>Mensaje:</strong> {{ r.mensaje_error }}</p>
+        {% if r.detalle_error %}<p class="mb-2"><strong>Detalle:</strong> {{ r.detalle_error }}</p>{% endif %}
+        <p class="mb-2"><strong>Código:</strong> <code>{{ r.codigo_error or '—' }}</code> · <strong>HTTP:</strong> {{ r.codigo_http or '—' }}</p>
+        <p class="mb-0"><strong>Tipo de excepción:</strong> <code>{{ r.tipo_excepcion or '—' }}</code></p>
+      </div>
+    </div>
+    {% if json.datos_entrada %}
+    <div class="card mb-3">
+      <div class="card-header bg-transparent fw-semibold">Datos de entrada <small class="text-body-secondary fw-normal">(contraseñas y tokens enmascarados)</small></div>
+      <div class="card-body"><pre class="bloque-codigo mb-0">{{ json.datos_entrada }}</pre></div>
+    </div>
+    {% endif %}
+    <div class="card">
+      <div class="card-header bg-transparent fw-semibold d-flex justify-content-between align-items-center">
+        Traza (stack trace)
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#traza" aria-expanded="false" aria-controls="traza">Mostrar / ocultar</button>
+      </div>
+      <div class="collapse" id="traza"><div class="card-body"><pre class="bloque-codigo mb-0" id="texto-traza">{{ r.traza_error or 'Sin traza.' }}</pre></div></div>
+    </div>
+    {% else %}
+    <div class="card mb-3">
+      <div class="card-body small"><strong>Acción realizada:</strong> {{ r.accion_realizada }}</div>
+    </div>
+    <div class="row g-3">
+      <div class="col-md-6">
+        <div class="card h-100">
+          <div class="card-header bg-transparent fw-semibold">Datos anteriores</div>
+          <div class="card-body"><pre class="bloque-codigo mb-0">{{ json.datos_anteriores or '—' }}</pre></div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="card h-100">
+          <div class="card-header bg-transparent fw-semibold">Datos nuevos</div>
+          <div class="card-body"><pre class="bloque-codigo mb-0">{{ json.datos_nuevos or '—' }}</pre></div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

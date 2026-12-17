@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block titulo %}Facturas{% endblock %}
+{% block contenido %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h4 mb-0"><i class="bi bi-receipt me-2"></i>Facturas</h1>
+  <a href="/ventas/facturas/nueva" class="btn btn-primary"><i class="bi bi-receipt-cutoff me-1"></i> Nueva factura</a>
+</div>
+<div class="card">
+  <div class="card-body">
+    <form class="row g-2 align-items-end mb-3" method="post" action="/ventas/facturas">
+      {{ m.csrf() }}
+      <div class="col-sm-6 col-lg-4">
+        <label class="form-label small" for="buscar">Buscar</label>
+        <input class="form-control" type="search" id="buscar" name="buscar" value="{{ buscar }}" placeholder="Número, cliente o identificación">
+      </div>
+      <div class="col-sm-4 col-lg-2">
+        <label class="form-label small" for="estado">Estado</label>
+        <select class="form-select" id="estado" name="estado">
+          <option value="">Todos</option>
+          {% for e in estados %}<option value="{{ e }}" {{ 'selected' if estado == e }}>{{ e|capitalize }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-funnel"></i> Filtrar</button>
+        <button class="btn btn-link" type="submit" formaction="/ventas/facturas/limpiar">Limpiar</button>
+      </div>
+    </form>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Número</th><th>Fecha</th><th>Cliente</th><th>Vendedor</th><th>Bodega</th><th class="text-end">Total</th><th>Estado</th><th></th></tr></thead>
+        <tbody>
+        {% for f in filas %}
+          <tr>
+            <td><a href="/ventas/facturas/{{ f.id }}" class="fw-semibold">{{ f.numero }}</a></td>
+            <td class="text-nowrap small">{{ f.fecha_emision|fecha }}</td>
+            <td>{{ f.cliente.nombres }} {{ f.cliente.apellidos or '' }}<div class="small text-body-secondary">{{ f.cliente.identificacion }}</div></td>
+            <td class="small">{{ f.usuario.nombre_usuario }}</td>
+            <td class="small">{{ f.bodega.codigo }}</td>
+            <td class="text-end text-nowrap">{{ f.total|dinero }}</td>
+            <td>{{ m.estado(f.estado) }}</td>
+            <td class="text-end"><a href="/ventas/facturas/{{ f.id }}" class="btn btn-sm btn-outline-secondary" title="Ver detalle"><i class="bi bi-eye"></i></a></td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8" class="text-center text-body-secondary py-4">No hay facturas con esos filtros.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {{ m.paginacion(pag) }}
+  </div>
+</div>
+{% endblock %}

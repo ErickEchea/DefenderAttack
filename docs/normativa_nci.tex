@@ -1,0 +1,36 @@
+\section{Normativa NCI de la Contraloría General del Estado}
+
+La evaluación normativa se fundamenta en el Acuerdo 004-CG-2023, publicado en el Registro Oficial Suplemento 257 de 27 de febrero de 2023 \cite{cge2023nci}, correspondiente a la edición vigente de las Normas de Control Interno de la Contraloría General del Estado, en reemplazo de disposiciones anteriores como el Acuerdo 039-CG-2009 y sus reformas hasta 2014.
+
+\subsection{NCI 410-08, numeral 5}
+
+El numeral 410-08.5 (p. 87) establece que, durante el desarrollo, mantenimiento o adquisición de software, deben incorporarse controles orientados a prevenir, detectar y corregir errores o irregularidades en el procesamiento, con el fin de obtener resultados exactos, completos, oportunos, aprobados y auditables. Asimismo, exige contemplar mecanismos de autorización, integridad de la información, control de acceso, respaldos, pistas de auditoría y requisitos de seguridad.
+
+En el sistema TiendaSys, se implementaron controles alineados con estos lineamientos:
+\begin{itemize}
+    \item Los esquemas estrictos de validación rechazan campos adicionales no permitidos con respuesta HTTP 422.
+    \item La protección contra falsificación de peticiones entre sitios (CSRF) bloquea solicitudes no confiables mediante respuesta HTTP 403.
+    \item La política de control de acceso entre orígenes (CORS) restringe orígenes externos no autorizados con respuesta HTTP 400.
+    \item Los métodos y endpoints innecesarios fueron retirados de la superficie expuesta.
+    \item Las operaciones de búsqueda se ejecutan mediante peticiones POST para evitar la exposición de términos de consulta en la URL.
+\end{itemize}
+
+Estos controles se sustentan en las implementaciones ubicadas en \texttt{app/core/esquemas.py:14-16}, \texttt{app/core/csrf.py:93-123}, \texttt{app/main.py:134-141}, \texttt{app/core/crud.py:130,143-175} y \texttt{app/web/routers/inventario.py:64-72}.
+
+En la comparación entre fases, la mitigación de \textit{over-posting} pasó de retornar HTTP 201 en la fase vulnerable a HTTP 422 en la fase evaluada, y la protección frente a CSRF evolucionó de HTTP 201 a HTTP 403. Por su parte, CORS quedó como ``REVISAR'' en la fase inicial y rechazó con HTTP 400 en la fase posterior. La validación de tipos ya devolvía HTTP 422 desde la versión previa, por lo que no corresponde considerarla una modificación introducida en esta etapa. El registro de resultados se respalda en \texttt{pentest/MATRIZ\_evidencias.md} y \texttt{docs/resultados\_fases.tex}.
+
+\subsection{NCI 410-13, numeral 3}
+
+El numeral 410-13.3 (p. 91) dispone estandarizar la identificación, autenticación y autorización de los usuarios, y la administración de sus cuentas.
+
+En TiendaSys se identifica una brecha relevante en este ámbito, dado que la API REST no exige autenticación obligatoria; de acuerdo con los hallazgos reportados, una operación administrativa pudo ejecutarse sin presentar token. Si bien la restricción por lista blanca limita el acceso a determinadas rutas según la dirección IP, este mecanismo no identifica ni autentica de forma individual a cada usuario, por lo que constituye únicamente una mitigación parcial y no equivale a un esquema de autenticación completo. En consecuencia, el requisito normativo permanece cubierto de manera incompleta.
+
+Las referencias técnicas asociadas a la restricción por dirección IP se encuentran en \texttt{app/core/lista\_ip.py:18-24,40-48,73-79} y \texttt{app/main.py:90-103}, mientras que la brecha de autenticación consta en \texttt{REQUISITOS\_SEGURIDAD.md}.
+
+\subsection{NCI 410-13, numeral 12}
+
+El numeral 410-13.12 (p. 91) requiere contar con mecanismos de seguridad para recibir, procesar, almacenar y entregar información o mensajes sensibles, así como resguardar los elementos empleados para cifrado y autenticación.
+
+En TiendaSys, la protección del canal y de las cookies se apoya en HTTPS, HSTS y el atributo \texttt{Secure}, complementado en la cookie de sesión con \texttt{HttpOnly} y \texttt{SameSite=Lax}. En las pruebas locales, el tráfico HTTP sin cifrar fue rechazado y las respuestas HTTPS incorporaron la cabecera HSTS. Estas configuraciones se localizan en \texttt{app/main.py:118-132}, \texttt{app/config.py:39-41} y en la gestión de la cookie CSRF en \texttt{app/core/csrf.py:126-145}.
+
+Como limitación operativa, el certificado utilizado en el entorno local es autofirmado y no es apto para producción, mientras que la activación del atributo \texttt{Secure} depende de habilitar \texttt{USAR\_HTTPS}. Adicionalmente, las cabeceras \texttt{X-Content-Type-Options} y \texttt{Referrer-Policy} ya formaban parte de la base del proyecto y fueron desactivadas temporalmente en la versión vulnerable con fines demostrativos, por lo que se registran como controles preexistentes y no como incorporaciones nuevas.

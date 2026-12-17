@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block titulo %}Auditoría · Movimientos{% endblock %}
+{% block contenido %}
+{% set vista = 'movimientos' %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-0"><i class="bi bi-journal-check me-2"></i>Auditoría · Movimientos</h1>
+    <small class="text-body-secondary"><code>auditoria.log_movimientos</code> — operaciones que se ejecutaron (bloque try)</small>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="/auditoria/errores" class="btn btn-outline-secondary"><i class="bi bi-bug me-1"></i> Ver errores</a>
+    <a href="{{ url_csv }}" class="btn btn-success" id="exportar-csv"><i class="bi bi-filetype-csv me-1"></i> Exportar CSV</a>
+  </div>
+</div>
+<div class="card">
+  <div class="card-body">
+    {% include "auditoria/_filtros.html" %}
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0 tabla-auditoria">
+        <thead><tr><th>#</th><th>Fecha</th><th>Hora</th><th>Usuario</th><th>IP</th><th>Origen</th><th>Operación</th><th>Módulo / tabla</th><th>Registro</th><th>Acción realizada</th><th></th></tr></thead>
+        <tbody>
+        {% for r in filas %}
+          <tr>
+            <td class="text-body-secondary">{{ r.id }}</td>
+            <td class="text-nowrap">{{ r.fecha|fecha }}</td>
+            <td>{{ r.hora }}</td>
+            <td>{{ r.usuario }}</td>
+            <td class="small">{{ r.ip_origen or '—' }}</td>
+            <td><span class="badge {{ 'text-bg-dark' if r.origen == 'TRIGGER' else 'text-bg-light border' }}">{{ r.origen }}</span></td>
+            <td>{{ m.operacion(r.operacion) }}</td>
+            <td class="small text-nowrap">{{ r.modulo }}{% if r.tabla_afectada %}.{{ r.tabla_afectada }}{% endif %}</td>
+            <td class="small">{{ r.registro_id or '' }}</td>
+            <td class="small">{{ r.accion_realizada }}</td>
+            <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="/auditoria/movimientos/{{ r.id }}" title="Ver detalle"><i class="bi bi-search"></i></a></td>
+          </tr>
+        {% else %}
+          <tr><td colspan="11" class="text-center text-body-secondary py-4">No hay registros con esos filtros.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {{ m.paginacion(pag) }}
+  </div>
+</div>
+{% endblock %}

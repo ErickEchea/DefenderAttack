@@ -1,0 +1,18 @@
+# Credenciales
+.env
+
+# Entorno virtual y cachés de Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Editores / SO
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Certificados HTTPS locales
+certs/

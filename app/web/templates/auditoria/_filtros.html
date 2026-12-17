@@ -1,0 +1,46 @@
+<form class="row g-2 align-items-end mb-3" method="get">
+  <div class="col-sm-6 col-lg-2">
+    <label class="form-label small" for="usuario">Usuario</label>
+    <input class="form-control form-control-sm" id="usuario" name="usuario" value="{{ f.usuario or '' }}" placeholder="Contiene…">
+  </div>
+  <div class="col-sm-6 col-lg-2">
+    <label class="form-label small" for="modulo">Módulo</label>
+    <select class="form-select form-select-sm" id="modulo" name="modulo">
+      <option value="">Todos</option>
+      {% for x in modulos %}<option value="{{ x }}" {{ 'selected' if f.modulo == x }}>{{ x }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-sm-4 col-lg-2">
+    <label class="form-label small" for="operacion">Operación</label>
+    <select class="form-select form-select-sm" id="operacion" name="operacion">
+      <option value="">Todas</option>
+      {% for x in operaciones %}<option value="{{ x }}" {{ 'selected' if f.operacion == x }}>{{ x }}</option>{% endfor %}
+    </select>
+  </div>
+  {% if vista == 'movimientos' %}
+  <div class="col-sm-4 col-lg-1">
+    <label class="form-label small" for="origen">Origen</label>
+    <select class="form-select form-select-sm" id="origen" name="origen">
+      <option value="">Todos</option>
+      {% for x in ('APP', 'TRIGGER') %}<option value="{{ x }}" {{ 'selected' if f.origen == x }}>{{ x }}</option>{% endfor %}
+    </select>
+  </div>
+  {% else %}
+  <div class="col-sm-4 col-lg-1">
+    <label class="form-label small" for="codigo_error">Código</label>
+    <input class="form-control form-control-sm" id="codigo_error" name="codigo_error" value="{{ f.codigo_error or '' }}" placeholder="23505">
+  </div>
+  {% endif %}
+  <div class="col-sm-4 col-lg-2">
+    <label class="form-label small" for="desde">Desde</label>
+    <input class="form-control form-control-sm" type="date" id="desde" name="desde" value="{{ f.desde.isoformat() if f.desde else '' }}">
+  </div>
+  <div class="col-sm-4 col-lg-2">
+    <label class="form-label small" for="hasta">Hasta</label>
+    <input class="form-control form-control-sm" type="date" id="hasta" name="hasta" value="{{ f.hasta.isoformat() if f.hasta else '' }}">
+  </div>
+  <div class="col-auto">
+    <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-funnel"></i> Filtrar</button>
+    <a href="/auditoria/{{ vista }}" class="btn btn-sm btn-link">Limpiar</a>
+  </div>
+</form>

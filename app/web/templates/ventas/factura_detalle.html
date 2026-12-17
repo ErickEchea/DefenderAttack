@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block titulo %}Factura {{ factura.numero }}{% endblock %}
+{% block contenido %}
+{% set f = factura %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="/ventas/facturas">Facturas</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ f.numero }}</li>
+  </ol>
+</nav>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h4 mb-0"><i class="bi bi-receipt me-2"></i>Factura {{ f.numero }} {{ m.estado(f.estado) }}</h1>
+  {% if f.estado == 'EMITIDA' and not f.pagos %}
+  <form method="post" action="/ventas/facturas/{{ f.id }}/anular" data-confirmar="¿Anular la factura {{ f.numero }}? El stock será devuelto a la bodega.">
+    {{ m.csrf() }}
+    <button class="btn btn-outline-danger" type="submit"><i class="bi bi-x-circle me-1"></i> Anular factura</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-body row g-3 small">
+        <div class="col-sm-6">
+          <div class="text-body-secondary">Cliente</div>
+          <div class="fw-semibold">{{ f.cliente.nombres }} {{ f.cliente.apellidos or '' }}</div>
+          <div>{{ f.cliente.tipo_identificacion }}: {{ f.cliente.identificacion }}</div>
+          {% if f.cliente.correo %}<div>{{ f.cliente.correo }}</div>{% endif %}
+        </div>
+        <div class="col-sm-6">
+          <div class="text-body-secondary">Emisión</div>
+          <div class="fw-semibold">{{ f.fecha_emision|fecha }}</div>
+          <div>Vendedor: {{ f.usuario.nombre_completo }}</div>
+          <div>Bodega: {{ f.bodega.nombre }}</div>
+        </div>
+        {% if f.observacion %}<div class="col-12"><span class="text-body-secondary">Observación:</span> {{ f.observacion }}</div>{% endif %}
+      </div>
+    </div>
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead><tr><th>Producto</th><th class="text-end">Cant.</th><th class="text-end">Precio</th><th class="text-end">Desc.</th><th class="text-end">Subtotal</th><th class="text-end">IVA</th><th class="text-end">Total</th></tr></thead>
+          <tbody>
+          {% for d in f.detalles %}
+            <tr>
+              <td><code>{{ d.producto.codigo }}</code> {{ d.producto.nombre }}</td>
+              <td class="text-end">{{ d.cantidad }}</td>
+              <td class="text-end text-nowrap">{{ d.precio_unitario|dinero }}</td>
+              <td class="text-end text-nowrap">{{ d.descuento|dinero }}</td>
+              <td class="text-end text-nowrap">{{ d.subtotal|dinero }}</td>
+              <td class="text-end text-nowrap">{{ d.impuesto|dinero }}<div class="small text-body-secondary">{{ d.porcentaje_iva }} %</div></td>
+              <td class="text-end text-nowrap fw-semibold">{{ (d.subtotal + d.impuesto)|dinero }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+          <tfoot class="table-group-divider">
+            <tr><td colspan="6" class="text-end text-body-secondary">Subtotal</td><td class="text-end">{{ f.subtotal|dinero }}</td></tr>
+            <tr><td colspan="6" class="text-end text-body-secondary">IVA</td><td class="text-end">{{ f.impuesto|dinero }}</td></tr>
+            <tr><td colspan="6" class="text-end fw-semibold">Total</td><td class="text-end fw-semibold fs-5" id="total-factura">{{ f.total|dinero }}</td></tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card mb-3">
+      <div class="card-header bg-transparent fw-semibold d-flex justify-content-between">
+        <span>Pagos</span><span>Saldo: <span class="{{ 'text-success' if saldo == 0 else 'text-danger' }}" id="saldo">{{ saldo|dinero }}</span></span>
+      </div>
+      <ul class="list-group list-group-flush">
+        {% for p in f.pagos %}
+        <li class="list-group-item d-flex justify-content-between small">
+          <span>{{ p.fecha_pago|fecha }} · {{ p.metodo|capitalize }}{% if p.referencia %} <span class="text-body-secondary">({{ p.referencia }})</span>{% endif %}</span>
+          <span class="fw-semibold">{{ p.monto|dinero }}</span>
+        </li>
+        {% else %}
+        <li class="list-group-item small text-body-secondary">Sin pagos registrados.</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% if f.estado != 'ANULADA' and saldo > 0 %}
+    <div class="card">
+      <div class="card-header bg-transparent fw-semibold">Registrar pago</div>
+      <div class="card-body">
+        <form method="post" action="/ventas/facturas/{{ f.id }}/pagos" class="needs-validation" novalidate>
+          {{ m.csrf() }}
+          <div class="mb-2">
+            <label class="form-label small" for="metodo">Método</label>
+            <select class="form-select" id="metodo" name="metodo" required>
+              {% for v, t in metodos %}<option value="{{ v }}">{{ t }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small" for="monto">Monto</label>
+            <div class="input-group">
+              <span class="input-group-text">$</span>
+              <input class="form-control" type="number" id="monto" name="monto" min="0.01" max="{{ saldo }}" step="0.01" value="{{ saldo }}" required>
+            </div>
+            <div class="form-text">No puede superar el saldo pendiente.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small" for="referencia">Referencia (voucher, transferencia)</label>
+            <input class="form-control" id="referencia" name="referencia" maxlength="100">
+          </div>
+          <button class="btn btn-success w-100" type="submit"><i class="bi bi-cash-coin me-1"></i> Registrar pago</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

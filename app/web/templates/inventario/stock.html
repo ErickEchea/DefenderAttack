@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block titulo %}Stock por bodega{% endblock %}
+{% block contenido %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h4 mb-0"><i class="bi bi-boxes me-2"></i>Stock por bodega</h1>
+  <a href="/inventario/ajuste" class="btn btn-primary"><i class="bi bi-sliders me-1"></i> Ajustar stock</a>
+</div>
+<div class="card">
+  <div class="card-body">
+    <form class="row g-2 align-items-end mb-3" method="post" action="/inventario/stock">
+      {{ m.csrf() }}
+      <div class="col-sm-6 col-lg-3">
+        <label class="form-label small" for="bodega_id">Bodega</label>
+        <select class="form-select" id="bodega_id" name="bodega_id">
+          <option value="">Todas</option>
+          {% for v, t in bodegas %}<option value="{{ v }}" {{ 'selected' if filtros.bodega_id == v }}>{{ t }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-6 col-lg-4">
+        <label class="form-label small" for="buscar">Producto</label>
+        <input class="form-control" type="search" id="buscar" name="buscar" value="{{ filtros.buscar }}" placeholder="Código o nombre">
+      </div>
+      <div class="col-auto">
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" id="bajo" name="bajo" value="1" {{ 'checked' if filtros.bajo }}>
+          <label class="form-check-label" for="bajo">Solo stock bajo</label>
+        </div>
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-funnel"></i> Filtrar</button>
+        <button class="btn btn-link" type="submit" formaction="/inventario/stock/limpiar">Limpiar</button>
+      </div>
+    </form>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Bodega</th><th>Código</th><th>Producto</th><th class="text-end">Cantidad</th><th class="text-end">Mínimo</th><th>Situación</th><th>Actualizado</th><th></th></tr></thead>
+        <tbody>
+        {% for s in filas %}
+          {% set bajo = s.cantidad <= s.producto.stock_minimo %}
+          <tr>
+            <td>{{ s.bodega.codigo }}</td>
+            <td><code>{{ s.producto.codigo }}</code></td>
+            <td>{{ s.producto.nombre }}</td>
+            <td class="text-end fw-semibold">{{ s.cantidad }}</td>
+            <td class="text-end">{{ s.producto.stock_minimo }}</td>
+            <td>{% if s.cantidad == 0 %}<span class="badge text-bg-danger">Agotado</span>{% elif bajo %}<span class="badge text-bg-warning">Stock bajo</span>{% else %}<span class="badge text-bg-success-subtle text-success-emphasis">Normal</span>{% endif %}</td>
+            <td class="small text-nowrap">{{ s.actualizado_en|fecha }}</td>
+            <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="/inventario/movimientos?producto_id={{ s.producto_id }}&bodega_id={{ s.bodega_id }}" title="Ver kardex"><i class="bi bi-clock-history"></i></a></td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8" class="text-center text-body-secondary py-4">No hay existencias con esos filtros.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {{ m.paginacion(pag) }}
+  </div>
+</div>
+{% endblock %}
